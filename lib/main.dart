@@ -7,6 +7,7 @@ import 'overlays/game_over_overlay.dart';
 import 'overlays/hud_overlay.dart';
 import 'overlays/pause_overlay.dart';
 import 'overlays/start_menu_overlay.dart';
+import 'screens/splash_screen.dart';
 import 'widgets/arcade_widgets.dart';
 
 Future<void> main() async {
@@ -18,7 +19,9 @@ Future<void> main() async {
 }
 
 class SpaceArcadeApp extends StatelessWidget {
-  const SpaceArcadeApp({super.key});
+  const SpaceArcadeApp({super.key, this.showSplash = true});
+
+  final bool showSplash;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +35,7 @@ class SpaceArcadeApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
       ),
-      home: const SpaceArcadeScreen(),
+      home: showSplash ? const SplashScreen() : const SpaceArcadeScreen(),
     );
   }
 }

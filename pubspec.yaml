@@ -47,6 +47,33 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.3
+  flutter_native_splash: ^2.4.6
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/images/app_icon.png"
+  adaptive_icon_background: "#040612"
+  adaptive_icon_foreground: "assets/images/app_icon.png"
+  web:
+    generate: true
+    image_path: "assets/images/app_icon.png"
+    background_color: "#040612"
+    theme_color: "#00F5D4"
+  macos:
+    generate: true
+    image_path: "assets/images/app_icon.png"
+
+flutter_native_splash:
+  color: "#040612"
+  image: "assets/images/app_icon.png"
+  android_12:
+    color: "#040612"
+    icon_background_color: "#040612"
+    image: "assets/images/app_icon.png"
+  web: true
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -58,6 +85,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/images/app_icon.png
 
   fonts:
     - family: PressStart2P

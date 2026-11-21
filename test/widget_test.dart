@@ -56,10 +56,26 @@ void main() {
       SharedPreferences.setMockInitialValues({});
     });
 
-    testWidgets('shows start menu and transitions to HUD on Launch', (
+    testWidgets('shows retro splash screen and transitions to start menu', (
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(const SpaceArcadeApp());
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('SPACE'), findsOneWidget);
+      expect(find.text('ARCADE'), findsOneWidget);
+      expect(find.text('BOOTING SYSTEMS...'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 2000));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('LAUNCH'), findsOneWidget);
+    });
+
+    testWidgets('shows start menu and transitions to HUD on Launch', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(const SpaceArcadeApp(showSplash: false));
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('SPACE'), findsOneWidget);
