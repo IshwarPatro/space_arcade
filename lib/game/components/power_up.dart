@@ -24,7 +24,7 @@ class PowerUpPickup extends PositionComponent
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    add(CircleHitbox());
+    add(RectangleHitbox());
   }
 
   @override
@@ -41,36 +41,39 @@ class PowerUpPickup extends PositionComponent
 
   @override
   void render(Canvas canvas) {
-    final center = Offset(size.x / 2, size.y / 2);
-    final pulse = 1.0 + sin(_time * 7) * 0.08;
-    final radius = (size.x / 2) * pulse;
     final color = type.color;
+    final blink = (_time * 8).floor().isEven;
 
-    // Outer glow
-    canvas.drawCircle(
-      center,
-      radius + 4,
+    // Pixel crate body
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.x, size.y),
       Paint()
-        ..color = color.withValues(alpha: 0.32)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+        ..color = const Color(0xFF0A0F28)
+        ..isAntiAlias = false,
     );
 
-    // Orb body
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()..color = const Color(0xFF0D1433),
-    );
-    canvas.drawCircle(
-      center,
-      radius,
+    // Blinking pixel outer border
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.x, size.y),
       Paint()
-        ..color = color
+        ..color = blink ? color : Colors.white
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4,
+        ..strokeWidth = 3
+        ..isAntiAlias = false,
     );
 
-    // Letter emblem
+    // Inner corner pixels
+    final cornerPaint = Paint()
+      ..color = color
+      ..isAntiAlias = false;
+    canvas.drawRect(const Rect.fromLTWH(3, 3, 3, 3), cornerPaint);
+    canvas.drawRect(Rect.fromLTWH(size.x - 6, 3, 3, 3), cornerPaint);
+    canvas.drawRect(Rect.fromLTWH(3, size.y - 6, 3, 3), cornerPaint);
+    canvas.drawRect(
+      Rect.fromLTWH(size.x - 6, size.y - 6, 3, 3),
+      cornerPaint,
+    );
+
     final glyph = switch (type) {
       PowerUpType.rapidFire => 'R',
       PowerUpType.tripleShot => '3X',
@@ -82,9 +85,9 @@ class PowerUpPickup extends PositionComponent
       text: TextSpan(
         text: glyph,
         style: TextStyle(
+          fontFamily: 'PressStart2P',
           color: color,
-          fontSize: glyph.length > 1 ? 11 : 14,
-          fontWeight: FontWeight.w900,
+          fontSize: glyph.length > 1 ? 8 : 11,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -92,7 +95,10 @@ class PowerUpPickup extends PositionComponent
 
     painter.paint(
       canvas,
-      Offset(center.dx - painter.width / 2, center.dy - painter.height / 2),
+      Offset(
+        (size.x - painter.width) / 2,
+        (size.y - painter.height) / 2 + 1,
+      ),
     );
   }
 }

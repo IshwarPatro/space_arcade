@@ -5,6 +5,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/game_state.dart';
+import '../pixel_art.dart';
 import '../space_arcade_game.dart';
 import 'asteroid.dart';
 import 'bullet.dart';
@@ -15,7 +16,7 @@ class PlayerShip extends PositionComponent
     with HasGameReference<SpaceArcadeGame>, CollisionCallbacks {
   PlayerShip()
       : super(
-          size: Vector2(48, 56),
+          size: Vector2(52, 56),
           anchor: Anchor.center,
         );
 
@@ -65,7 +66,7 @@ class PlayerShip extends PositionComponent
     if (game.phase != GamePhase.playing) return;
     position.add(delta);
     _clampToBounds();
-    _tilt = (delta.x * 0.035).clamp(-0.32, 0.32);
+    _tilt = (delta.x * 0.03).clamp(-0.24, 0.24);
   }
 
   void _clampToBounds() {
@@ -93,18 +94,17 @@ class PlayerShip extends PositionComponent
   @override
   void update(double dt) {
     super.update(dt);
-    _thrusterPhase += dt * 24;
+    _thrusterPhase += dt * 16;
     _tilt *= pow(0.001, dt).toDouble();
 
     if (game.phase != GamePhase.playing) return;
 
-    // Keyboard movement support
     final kbVelocity = game.keyboardMovementVector;
     if (kbVelocity.length2 > 0) {
       final step = kbVelocity * 340 * dt;
       position.add(step);
       _clampToBounds();
-      _tilt = (kbVelocity.x * 0.24).clamp(-0.3, 0.3);
+      _tilt = (kbVelocity.x * 0.2).clamp(-0.24, 0.24);
     }
 
     if (_invulnerableTimer > 0) {
@@ -124,7 +124,6 @@ class PlayerShip extends PositionComponent
       game.syncPowerUpState();
     }
 
-    // Auto-fire
     _fireCooldown -= dt;
     if (_fireCooldown <= 0) {
       _fire();
@@ -135,7 +134,7 @@ class PlayerShip extends PositionComponent
   void _fire() {
     final nose = Vector2(position.x, position.y - size.y * 0.52);
     final bulletColor = _rapidFireTimer > 0
-        ? const Color(0xFFFFB703)
+        ? const Color(0xFFFFBE0B)
         : const Color(0xFF00F5D4);
 
     if (_tripleShotTimer > 0) {
@@ -214,7 +213,6 @@ class PlayerShip extends PositionComponent
 
   @override
   void render(Canvas canvas) {
-    // Blink when invulnerable
     if (_invulnerableTimer > 0 && ((_invulnerableTimer * 16).floor().isEven)) {
       return;
     }
@@ -223,92 +221,52 @@ class PlayerShip extends PositionComponent
     canvas.translate(size.x / 2, size.y / 2);
     canvas.rotate(_tilt);
 
-    final halfW = size.x / 2;
-    final halfH = size.y / 2;
-
-    // Thruster flame
-    final flameLen = 11.0 + sin(_thrusterPhase) * 4.5;
-    final flamePath = Path()
-      ..moveTo(-7, halfH - 5)
-      ..lineTo(0, halfH + flameLen)
-      ..lineTo(7, halfH - 5)
-      ..close();
-    canvas.drawPath(
-      flamePath,
-      Paint()
-        ..color = const Color(0xFFFF6B35).withValues(alpha: 0.9)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-    );
-    final innerFlame = Path()
-      ..moveTo(-3.5, halfH - 5)
-      ..lineTo(0, halfH + flameLen * 0.65)
-      ..lineTo(3.5, halfH - 5)
-      ..close();
-    canvas.drawPath(innerFlame, Paint()..color = const Color(0xFFFFF3B0));
-
-    // Wings
-    final wingPath = Path()
-      ..moveTo(0, -halfH + 8)
-      ..lineTo(halfW, halfH - 10)
-      ..lineTo(halfW - 7, halfH - 3)
-      ..lineTo(7, halfH - 9)
-      ..lineTo(-7, halfH - 9)
-      ..lineTo(-halfW + 7, halfH - 3)
-      ..lineTo(-halfW, halfH - 10)
-      ..close();
-    canvas.drawPath(wingPath, Paint()..color = const Color(0xFF1D4ED8));
-    canvas.drawPath(
-      wingPath,
-      Paint()
-        ..color = const Color(0xFF38BDF8)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6,
+    // 2-frame retro pixel thruster flame
+    final flameFrame = _thrusterPhase.floor().isEven
+        ? PixelSprites.thrusterA
+        : PixelSprites.thrusterB;
+    drawPixelSprite(
+      canvas,
+      rows: flameFrame,
+      palette: PixelSprites.thrusterPalette,
+      pixelSize: 4,
+      center: const Offset(0, 32),
     );
 
-    // Main fuselage
-    final bodyPath = Path()
-      ..moveTo(0, -halfH)
-      ..lineTo(10, -2)
-      ..lineTo(8, halfH - 4)
-      ..lineTo(-8, halfH - 4)
-      ..lineTo(-10, -2)
-      ..close();
-    canvas.drawPath(bodyPath, Paint()..color = const Color(0xFFE2E8F0));
-
-    // Cockpit canopy
-    final canopyRect = Rect.fromCenter(
-      center: const Offset(0, -6),
-      width: 9,
-      height: 17,
-    );
-    canvas.drawOval(canopyRect, Paint()..color = const Color(0xFF00F5D4));
-    canvas.drawOval(
-      canopyRect.deflate(2),
-      Paint()..color = Colors.white.withValues(alpha: 0.55),
+    // Main 13x14 pixel starfighter
+    drawPixelSprite(
+      canvas,
+      rows: PixelSprites.playerShip,
+      palette: PixelSprites.playerPalette,
+      pixelSize: 4,
     );
 
-    // Wingtip cannons
-    final cannonPaint = Paint()..color = const Color(0xFF00F5D4);
-    canvas.drawRect(Rect.fromLTWH(-halfW + 3, 4, 3, 10), cannonPaint);
-    canvas.drawRect(Rect.fromLTWH(halfW - 6, 4, 3, 10), cannonPaint);
-
-    // Energy shield ring
+    // Stepped pixel energy shield frame
     if (_hasShield) {
-      final shieldRadius = max(halfW, halfH) + 8;
-      canvas.drawCircle(
-        Offset.zero,
-        shieldRadius,
-        Paint()
-          ..color = const Color(0xFF3A86FF).withValues(alpha: 0.16),
-      );
-      canvas.drawCircle(
-        Offset.zero,
-        shieldRadius,
-        Paint()
-          ..color = const Color(0xFF3A86FF).withValues(alpha: 0.85)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4,
-      );
+      final shieldColor = const Color(0xFF3A86FF);
+      final fill = Paint()
+        ..color = shieldColor.withValues(alpha: 0.14)
+        ..isAntiAlias = false;
+      final stroke = Paint()
+        ..color = shieldColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..isAntiAlias = false;
+
+      const s = 34.0;
+      const cut = 10.0;
+      final oct = Path()
+        ..moveTo(-s + cut, -s)
+        ..lineTo(s - cut, -s)
+        ..lineTo(s, -s + cut)
+        ..lineTo(s, s - cut)
+        ..lineTo(s - cut, s)
+        ..lineTo(-s + cut, s)
+        ..lineTo(-s, s - cut)
+        ..lineTo(-s, -s + cut)
+        ..close();
+      canvas.drawPath(oct, fill);
+      canvas.drawPath(oct, stroke);
     }
 
     canvas.restore();

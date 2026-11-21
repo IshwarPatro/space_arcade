@@ -16,7 +16,7 @@ class PlayerBullet extends PositionComponent
   })  : velocity = velocity ?? Vector2(0, -640),
         super(
           position: position,
-          size: Vector2(6, 18),
+          size: Vector2(6, 16),
           anchor: Anchor.center,
         );
 
@@ -44,29 +44,17 @@ class PlayerBullet extends PositionComponent
 
   @override
   void render(Canvas canvas) {
-    final rect = Rect.fromLTWH(0, 0, size.x, size.y);
-    final glowPaint = Paint()
-      ..color = color.withValues(alpha: 0.45)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect.inflate(2), const Radius.circular(4)),
-      glowPaint,
-    );
+    final outer = Paint()
+      ..color = color
+      ..isAntiAlias = false;
+    final core = Paint()
+      ..color = Colors.white
+      ..isAntiAlias = false;
 
-    final corePaint = Paint()..color = color;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(3)),
-      corePaint,
-    );
-
-    final innerPaint = Paint()..color = Colors.white.withValues(alpha: 0.9);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(size.x * 0.28, 2, size.x * 0.44, size.y - 4),
-        const Radius.circular(2),
-      ),
-      innerPaint,
-    );
+    // Crisp stepped pixel laser bolt
+    canvas.drawRect(Rect.fromLTWH(0, 2, size.x, size.y - 4), outer);
+    canvas.drawRect(Rect.fromLTWH(1.5, 0, size.x - 3, size.y), outer);
+    canvas.drawRect(Rect.fromLTWH(2, 3, size.x - 4, size.y - 6), core);
   }
 }
 
@@ -75,10 +63,10 @@ class EnemyBullet extends PositionComponent
   EnemyBullet({
     required Vector2 position,
     required this.velocity,
-    this.color = const Color(0xFFFF4D6D),
+    this.color = const Color(0xFFFF2A6D),
   }) : super(
           position: position,
-          size: Vector2.all(11),
+          size: Vector2.all(10),
           anchor: Anchor.center,
         );
 
@@ -88,7 +76,7 @@ class EnemyBullet extends PositionComponent
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    add(CircleHitbox());
+    add(RectangleHitbox());
   }
 
   @override
@@ -105,17 +93,16 @@ class EnemyBullet extends PositionComponent
 
   @override
   void render(Canvas canvas) {
-    final center = Offset(size.x / 2, size.y / 2);
-    final radius = size.x / 2;
+    final outer = Paint()
+      ..color = color
+      ..isAntiAlias = false;
+    final core = Paint()
+      ..color = Colors.white
+      ..isAntiAlias = false;
 
-    canvas.drawCircle(
-      center,
-      radius + 3,
-      Paint()
-        ..color = color.withValues(alpha: 0.35)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-    );
-    canvas.drawCircle(center, radius, Paint()..color = color);
-    canvas.drawCircle(center, radius * 0.45, Paint()..color = Colors.white);
+    // Pixelated diamond plasma pellet
+    canvas.drawRect(Rect.fromLTWH(2, 0, size.x - 4, size.y), outer);
+    canvas.drawRect(Rect.fromLTWH(0, 2, size.x, size.y - 4), outer);
+    canvas.drawRect(Rect.fromLTWH(3, 3, size.x - 6, size.y - 6), core);
   }
 }

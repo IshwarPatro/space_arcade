@@ -5,6 +5,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/game_state.dart';
+import '../pixel_art.dart';
 import '../space_arcade_game.dart';
 import 'bullet.dart';
 
@@ -39,10 +40,10 @@ class EnemyShip extends PositionComponent
 
   static Vector2 _sizeForType(EnemyType type) {
     return switch (type) {
-      EnemyType.scout => Vector2(36, 36),
-      EnemyType.striker => Vector2(44, 42),
-      EnemyType.heavy => Vector2(56, 52),
-      EnemyType.boss => Vector2(138, 92),
+      EnemyType.scout => Vector2(44, 34),
+      EnemyType.striker => Vector2(46, 38),
+      EnemyType.heavy => Vector2(56, 44),
+      EnemyType.boss => Vector2(144, 92),
     };
   }
 
@@ -67,7 +68,7 @@ class EnemyShip extends PositionComponent
 
   Color get accentColor {
     return switch (type) {
-      EnemyType.scout => const Color(0xFFFF4D6D),
+      EnemyType.scout => const Color(0xFFFF2A6D),
       EnemyType.striker => const Color(0xFFC77DFF),
       EnemyType.heavy => const Color(0xFFFF9F1C),
       EnemyType.boss => const Color(0xFFFF006E),
@@ -120,7 +121,6 @@ class EnemyShip extends PositionComponent
         _updateBoss(dt);
     }
 
-    // Firing logic
     if (type != EnemyType.scout && position.y > 20) {
       _fireTimer -= dt;
       if (_fireTimer <= 0) {
@@ -134,7 +134,7 @@ class EnemyShip extends PositionComponent
   }
 
   void _updateBoss(double dt) {
-    const targetY = 128.0;
+    const targetY = 136.0;
     if (position.y < targetY) {
       position.y = min(targetY, position.y + 95 * dt);
       return;
@@ -186,7 +186,6 @@ class EnemyShip extends PositionComponent
         final enraged = hp < maxHp * 0.5;
         _fireTimer = enraged ? 0.82 : 1.15;
 
-        // Fan spread from boss cannons
         final count = enraged ? 5 : 3;
         final half = (count - 1) / 2;
         for (var i = 0; i < count; i++) {
@@ -236,127 +235,76 @@ class EnemyShip extends PositionComponent
 
   @override
   void render(Canvas canvas) {
-    canvas.save();
-    canvas.translate(size.x / 2, size.y / 2);
-
-    final halfW = size.x / 2;
-    final halfH = size.y / 2;
-    final primary = _hitFlash > 0 ? Colors.white : accentColor;
-    final darkHull = _hitFlash > 0
-        ? const Color(0xFFE2E8F0)
-        : const Color(0xFF1E1B4B);
+    final center = Offset(size.x / 2, size.y / 2);
+    final flash = _hitFlash > 0 ? Colors.white : null;
 
     switch (type) {
       case EnemyType.scout:
-        final path = Path()
-          ..moveTo(0, halfH)
-          ..lineTo(halfW, -halfH + 4)
-          ..lineTo(0, -halfH + 12)
-          ..lineTo(-halfW, -halfH + 4)
-          ..close();
-        canvas.drawPath(path, Paint()..color = darkHull);
-        canvas.drawPath(
-          path,
-          Paint()
-            ..color = primary
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2,
+        final frame = (_time * 4).floor().isEven
+            ? PixelSprites.scoutFrameA
+            : PixelSprites.scoutFrameB;
+        drawPixelSprite(
+          canvas,
+          rows: frame,
+          palette: const {
+            'R': Color(0xFFFF2A6D),
+            'W': Color(0xFFFFFFFF),
+          },
+          pixelSize: 4,
+          center: center,
+          overrideColor: flash,
         );
-        canvas.drawCircle(const Offset(0, 2), 4.5, Paint()..color = primary);
 
       case EnemyType.striker:
-        final path = Path()
-          ..moveTo(0, halfH)
-          ..lineTo(halfW, -4)
-          ..lineTo(halfW - 8, -halfH)
-          ..lineTo(0, -halfH + 10)
-          ..lineTo(-halfW + 8, -halfH)
-          ..lineTo(-halfW, -4)
-          ..close();
-        canvas.drawPath(path, Paint()..color = darkHull);
-        canvas.drawPath(
-          path,
-          Paint()
-            ..color = primary
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.4,
-        );
-        canvas.drawOval(
-          Rect.fromCenter(center: const Offset(0, 4), width: 10, height: 14),
-          Paint()..color = primary,
+        drawPixelSprite(
+          canvas,
+          rows: PixelSprites.striker,
+          palette: const {
+            'P': Color(0xFFC77DFF),
+            'W': Color(0xFFFFFFFF),
+            'Y': Color(0xFFFFBE0B),
+          },
+          pixelSize: 4,
+          center: center,
+          overrideColor: flash,
         );
 
       case EnemyType.heavy:
-        final body = RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset.zero,
-            width: size.x * 0.85,
-            height: size.y * 0.78,
-          ),
-          const Radius.circular(10),
+        drawPixelSprite(
+          canvas,
+          rows: PixelSprites.heavy,
+          palette: const {
+            'A': Color(0xFFFF9F1C),
+            'D': Color(0xFF7C2D12),
+            'Y': Color(0xFFFFF3B0),
+            'R': Color(0xFFFF2A6D),
+          },
+          pixelSize: 4.2,
+          center: center,
+          overrideColor: flash,
         );
-        canvas.drawRRect(body, Paint()..color = darkHull);
-        canvas.drawRRect(
-          body,
-          Paint()
-            ..color = primary
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.8,
-        );
-        // Twin turrets
-        canvas.drawRect(
-          Rect.fromLTWH(-18, halfH - 12, 8, 12),
-          Paint()..color = primary,
-        );
-        canvas.drawRect(
-          Rect.fromLTWH(10, halfH - 12, 8, 12),
-          Paint()..color = primary,
-        );
-        canvas.drawCircle(Offset.zero, 8, Paint()..color = primary);
 
       case EnemyType.boss:
-        // Massive dreadnought hull
-        final hull = Path()
-          ..moveTo(0, halfH)
-          ..lineTo(halfW * 0.65, halfH - 16)
-          ..lineTo(halfW, -8)
-          ..lineTo(halfW * 0.78, -halfH)
-          ..lineTo(-halfW * 0.78, -halfH)
-          ..lineTo(-halfW, -8)
-          ..lineTo(-halfW * 0.65, halfH - 16)
-          ..close();
-        canvas.drawPath(hull, Paint()..color = darkHull);
-        canvas.drawPath(
-          hull,
-          Paint()
-            ..color = primary
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3.2,
+        final enraged = hp < maxHp * 0.5;
+        final pulse = (_time * 6).floor().isEven;
+        final coreColor = enraged
+            ? (pulse ? const Color(0xFFFFBE0B) : const Color(0xFFFF2A6D))
+            : const Color(0xFF00F5D4);
+        drawPixelSprite(
+          canvas,
+          rows: PixelSprites.boss,
+          palette: {
+            'M': enraged ? const Color(0xFFFF2A6D) : const Color(0xFFFF006E),
+            'D': const Color(0xFF2B1055),
+            'C': coreColor,
+            'c': coreColor,
+            'W': const Color(0xFFFFFFFF),
+            'R': const Color(0xFFFFBE0B),
+          },
+          pixelSize: 6,
+          center: center,
+          overrideColor: flash,
         );
-
-        // Glowing core reactor
-        final coreColor = hp < maxHp * 0.5
-            ? const Color(0xFFFFBE0B)
-            : primary;
-        canvas.drawCircle(
-          const Offset(0, 4),
-          16,
-          Paint()
-            ..color = coreColor.withValues(alpha: 0.35)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
-        );
-        canvas.drawCircle(const Offset(0, 4), 11, Paint()..color = coreColor);
-        canvas.drawCircle(const Offset(0, 4), 5, Paint()..color = Colors.white);
-
-        // Wing cannons
-        for (final x in [-42.0, -22.0, 22.0, 42.0]) {
-          canvas.drawRect(
-            Rect.fromLTWH(x - 3, halfH - 22, 6, 16),
-            Paint()..color = primary,
-          );
-        }
     }
-
-    canvas.restore();
   }
 }

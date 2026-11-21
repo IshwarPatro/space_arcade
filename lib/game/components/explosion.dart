@@ -17,7 +17,7 @@ class ExplosionEffect extends PositionComponent {
   final int particleCount;
 
   double _elapsed = 0;
-  static const double _ringDuration = 0.32;
+  static const double _ringDuration = 0.28;
 
   @override
   Future<void> onLoad() async {
@@ -28,14 +28,18 @@ class ExplosionEffect extends PositionComponent {
       ParticleSystemComponent(
         particle: Particle.generate(
           count: particleCount,
-          lifespan: 0.48,
+          lifespan: 0.45,
           generator: (i) {
             final angle = rng.nextDouble() * pi * 2;
-            final speed = 55 + rng.nextDouble() * (radius * 5.2);
+            final speed = 55 + rng.nextDouble() * (radius * 5.0);
             final vx = cos(angle) * speed;
             final vy = sin(angle) * speed;
-            final pSize = 1.8 + rng.nextDouble() * 3.0;
-            final pColor = i.isEven ? color : Colors.white;
+            final pSize = i % 3 == 0 ? 6.0 : 4.0;
+            final pColor = switch (i % 3) {
+              0 => color,
+              1 => const Color(0xFFFFBE0B),
+              _ => Colors.white,
+            };
             return AcceleratedParticle(
               speed: Vector2(vx, vy),
               acceleration: Vector2(-vx * 1.8, -vy * 1.8),
@@ -43,12 +47,10 @@ class ExplosionEffect extends PositionComponent {
                 renderer: (canvas, particle) {
                   final alpha = (1.0 - particle.progress).clamp(0.0, 1.0);
                   final paint = Paint()
-                    ..color = pColor.withValues(alpha: alpha);
-                  canvas.drawCircle(
-                    Offset.zero,
-                    pSize * (1.0 - particle.progress * 0.55),
-                    paint,
-                  );
+                    ..color = pColor.withValues(alpha: alpha)
+                    ..isAntiAlias = false;
+                  final s = pSize * (1.0 - particle.progress * 0.45);
+                  canvas.drawRect(Rect.fromLTWH(-s / 2, -s / 2, s, s), paint);
                 },
               ),
             );
@@ -62,7 +64,7 @@ class ExplosionEffect extends PositionComponent {
   void update(double dt) {
     super.update(dt);
     _elapsed += dt;
-    if (_elapsed >= 0.55) {
+    if (_elapsed >= 0.52) {
       removeFromParent();
     }
   }
@@ -71,13 +73,17 @@ class ExplosionEffect extends PositionComponent {
   void render(Canvas canvas) {
     if (_elapsed < _ringDuration) {
       final t = (_elapsed / _ringDuration).clamp(0.0, 1.0);
-      final ringRadius = radius * (0.35 + t * 1.35);
-      final alpha = (1.0 - t) * 0.75;
+      final half = radius * (0.4 + t * 1.15);
+      final alpha = (1.0 - t) * 0.85;
       final paint = Paint()
         ..color = color.withValues(alpha: alpha)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.0 * (1.0 - t * 0.7);
-      canvas.drawCircle(Offset.zero, ringRadius, paint);
+        ..strokeWidth = 3.0
+        ..isAntiAlias = false;
+      canvas.drawRect(
+        Rect.fromCenter(center: Offset.zero, width: half * 2, height: half * 2),
+        paint,
+      );
     }
   }
 }
@@ -111,14 +117,13 @@ class FloatingScoreText extends PositionComponent {
       text: TextSpan(
         text: text,
         style: TextStyle(
+          fontFamily: 'PressStart2P',
           color: color.withValues(alpha: alpha),
-          fontSize: 14,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
+          fontSize: 10,
           shadows: [
             Shadow(
-              color: Colors.black.withValues(alpha: alpha * 0.8),
-              blurRadius: 4,
+              color: Colors.black.withValues(alpha: alpha),
+              offset: const Offset(2, 2),
             ),
           ],
         ),

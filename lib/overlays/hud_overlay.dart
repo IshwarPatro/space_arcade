@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../game/pixel_art.dart';
 import '../game/space_arcade_game.dart';
 import '../models/game_state.dart';
+import '../widgets/arcade_widgets.dart';
 
 class HudOverlay extends StatelessWidget {
   const HudOverlay({super.key, required this.game});
@@ -18,74 +20,76 @@ class HudOverlay extends StatelessWidget {
         builder: (context, hud, _) {
           return Stack(
             children: [
-              // Top bar
+              // Top retro HUD bar
               Positioned(
                 top: 8,
-                left: 14,
-                right: 14,
+                left: 12,
+                right: 12,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Score & High score
+                        // 1UP Score & HI-SCORE
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${hud.score}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.2,
-                                  height: 1.0,
+                                '1UP',
+                                style: arcadeTextStyle(
+                                  fontSize: 8,
+                                  color: ArcadeColors.cyan,
                                 ),
                               ),
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 4),
                               Text(
-                                'BEST ${hud.highScore}',
-                                style: TextStyle(
+                                hud.score.toString().padLeft(6, '0'),
+                                style: arcadeTextStyle(
+                                  fontSize: 15,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'HI ${hud.highScore}',
+                                style: arcadeTextStyle(
+                                  fontSize: 8,
                                   color: hud.isNewHighScore
-                                      ? const Color(0xFFFFBE0B)
-                                      : Colors.white60,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.1,
+                                      ? ArcadeColors.gold
+                                      : Colors.white54,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        // Wave & Lives
+                        // Wave badge & Pixel Hearts
                         Column(
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
-                                vertical: 4,
+                                vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0x660F172A),
-                                borderRadius: BorderRadius.circular(20),
+                                color: ArcadeColors.panelBg.withValues(
+                                  alpha: 0.9,
+                                ),
                                 border: Border.all(
-                                  color: const Color(0xFF00F5D4)
-                                      .withValues(alpha: 0.5),
+                                  color: ArcadeColors.cyan,
+                                  width: 2,
                                 ),
                               ),
                               child: Text(
                                 'WAVE ${hud.wave}',
-                                style: const TextStyle(
-                                  color: Color(0xFF00F5D4),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.3,
+                                style: arcadeTextStyle(
+                                  fontSize: 9,
+                                  color: ArcadeColors.cyan,
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: List.generate(
@@ -94,16 +98,16 @@ class HudOverlay extends StatelessWidget {
                                   final active = index < hud.lives;
                                   return Padding(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 1.5,
+                                      horizontal: 2,
                                     ),
-                                    child: Icon(
-                                      active
-                                          ? Icons.favorite
-                                          : Icons.favorite_border,
-                                      size: 16,
-                                      color: active
-                                          ? const Color(0xFFFF4D6D)
-                                          : Colors.white24,
+                                    child: PixelSpriteWidget(
+                                      rows: PixelSprites.heart,
+                                      palette: {
+                                        'H': active
+                                            ? ArcadeColors.magenta
+                                            : Colors.white12,
+                                      },
+                                      pixelSize: 2.2,
                                     ),
                                   );
                                 },
@@ -111,58 +115,67 @@ class HudOverlay extends StatelessWidget {
                             ),
                           ],
                         ),
-                        // Pause button
+                        // Square pixel Pause button
                         Expanded(
                           child: Align(
                             alignment: Alignment.topRight,
-                            child: IconButton(
+                            child: ArcadeIconButton(
                               onPressed: game.pauseGame,
                               tooltip: 'Pause',
-                              style: IconButton.styleFrom(
-                                backgroundColor: const Color(0x660F172A),
-                                side: const BorderSide(color: Colors.white24),
-                              ),
-                              icon: const Icon(
-                                Icons.pause_rounded,
-                                color: Colors.white,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 4,
+                                    height: 14,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Container(
+                                    width: 4,
+                                    height: 14,
+                                    color: Colors.white,
+                                  ),
+                                ],
                               ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    // Active power-ups row
+                    // Active power-ups
                     if (hud.hasShield ||
                         hud.rapidFireRemaining > 0 ||
                         hud.tripleShotRemaining > 0) ...[
                       const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.center,
                         children: [
                           if (hud.hasShield)
-                            const _PowerUpChip(
+                            const _ArcadePowerChip(
                               type: PowerUpType.shield,
                               label: 'SHIELD',
                             ),
                           if (hud.rapidFireRemaining > 0)
-                            _PowerUpChip(
+                            _ArcadePowerChip(
                               type: PowerUpType.rapidFire,
-                              label:
-                                  'RAPID ${hud.rapidFireRemaining.ceil()}s',
+                              label: 'RAPID ${hud.rapidFireRemaining.ceil()}S',
                             ),
                           if (hud.tripleShotRemaining > 0)
-                            _PowerUpChip(
+                            _ArcadePowerChip(
                               type: PowerUpType.tripleShot,
                               label:
-                                  'SPREAD ${hud.tripleShotRemaining.ceil()}s',
+                                  'SPREAD ${hud.tripleShotRemaining.ceil()}S',
                             ),
                         ],
                       ),
                     ],
-                    // Boss health bar
+                    // Segmented retro Boss HP bar
                     if (hud.bossHealthFraction != null) ...[
                       const SizedBox(height: 10),
-                      _BossHealthBar(
+                      _RetroBossHealthBar(
                         name: hud.bossName ?? 'DREADNOUGHT',
                         fraction: hud.bossHealthFraction!,
                       ),
@@ -174,26 +187,22 @@ class HudOverlay extends StatelessWidget {
               if (hud.waveBannerText != null)
                 IgnorePointer(
                   child: Center(
-                    child: Container(
+                    child: ArcadePanel(
+                      borderColor: hud.waveBannerText!.contains('BOSS')
+                          ? ArcadeColors.magenta
+                          : ArcadeColors.cyan,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xAA050714),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: const Color(0xFF00F5D4).withValues(alpha: 0.7),
-                          width: 1.5,
-                        ),
+                        horizontal: 22,
+                        vertical: 14,
                       ),
                       child: Text(
                         hud.waveBannerText!,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 3.0,
+                        style: arcadeTextStyle(
+                          fontSize: 16,
+                          color: hud.waveBannerText!.contains('BOSS')
+                              ? ArcadeColors.gold
+                              : Colors.white,
+                          letterSpacing: 2,
                         ),
                       ),
                     ),
@@ -207,8 +216,8 @@ class HudOverlay extends StatelessWidget {
   }
 }
 
-class _PowerUpChip extends StatelessWidget {
-  const _PowerUpChip({
+class _ArcadePowerChip extends StatelessWidget {
+  const _ArcadePowerChip({
     required this.type,
     required this.label,
   });
@@ -219,35 +228,24 @@ class _PowerUpChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
       decoration: BoxDecoration(
-        color: type.color.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: type.color.withValues(alpha: 0.7)),
+        color: ArcadeColors.panelBg.withValues(alpha: 0.92),
+        border: Border.all(color: type.color, width: 2),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(type.icon, size: 13, color: type.color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              color: type.color,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.8,
-            ),
-          ),
-        ],
+      child: Text(
+        label,
+        style: arcadeTextStyle(
+          fontSize: 7,
+          color: type.color,
+        ),
       ),
     );
   }
 }
 
-class _BossHealthBar extends StatelessWidget {
-  const _BossHealthBar({
+class _RetroBossHealthBar extends StatelessWidget {
+  const _RetroBossHealthBar({
     required this.name,
     required this.fraction,
   });
@@ -257,40 +255,41 @@ class _BossHealthBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const segments = 20;
+    final filled = (fraction.clamp(0.0, 1.0) * segments).ceil();
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          name,
-          style: const TextStyle(
-            color: Color(0xFFFF006E),
-            fontSize: 11,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 2.0,
+          'BOSS: $name',
+          style: arcadeTextStyle(
+            fontSize: 9,
+            color: ArcadeColors.magenta,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Container(
-          height: 10,
-          width: double.infinity,
+          padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
-            color: const Color(0x880F172A),
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: const Color(0xFFFF006E).withValues(alpha: 0.7),
-            ),
+            color: ArcadeColors.bg,
+            border: Border.all(color: ArcadeColors.magenta, width: 2),
           ),
-          clipBehavior: Clip.antiAlias,
-          child: FractionallySizedBox(
-            alignment: Alignment.centerLeft,
-            widthFactor: fraction.clamp(0.0, 1.0),
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFFFF006E), Color(0xFFFFBE0B)],
+          child: Row(
+            children: List.generate(segments, (i) {
+              final active = i < filled;
+              return Expanded(
+                child: Container(
+                  height: 10,
+                  margin: const EdgeInsets.symmetric(horizontal: 1),
+                  color: active
+                      ? (fraction < 0.5
+                          ? ArcadeColors.gold
+                          : ArcadeColors.magenta)
+                      : Colors.white10,
                 ),
-              ),
-            ),
+              );
+            }),
           ),
         ),
       ],

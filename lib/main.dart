@@ -7,6 +7,7 @@ import 'overlays/game_over_overlay.dart';
 import 'overlays/hud_overlay.dart';
 import 'overlays/pause_overlay.dart';
 import 'overlays/start_menu_overlay.dart';
+import 'widgets/arcade_widgets.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,9 +26,9 @@ class SpaceArcadeApp extends StatelessWidget {
       title: 'Space Arcade',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true).copyWith(
-        scaffoldBackgroundColor: const Color(0xFF050714),
+        scaffoldBackgroundColor: ArcadeColors.bg,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF00F5D4),
+          seedColor: ArcadeColors.cyan,
           brightness: Brightness.dark,
         ),
       ),
@@ -55,15 +56,23 @@ class _SpaceArcadeScreenState extends State<SpaceArcadeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: GameWidget<SpaceArcadeGame>(
-        game: _game,
-        initialActiveOverlays: const [StartMenuOverlay.id],
-        overlayBuilderMap: {
-          StartMenuOverlay.id: (context, game) => StartMenuOverlay(game: game),
-          HudOverlay.id: (context, game) => HudOverlay(game: game),
-          PauseOverlay.id: (context, game) => PauseOverlay(game: game),
-          GameOverOverlay.id: (context, game) => GameOverOverlay(game: game),
-        },
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          GameWidget<SpaceArcadeGame>(
+            game: _game,
+            initialActiveOverlays: const [StartMenuOverlay.id],
+            overlayBuilderMap: {
+              StartMenuOverlay.id: (context, game) =>
+                  StartMenuOverlay(game: game),
+              HudOverlay.id: (context, game) => HudOverlay(game: game),
+              PauseOverlay.id: (context, game) => PauseOverlay(game: game),
+              GameOverOverlay.id: (context, game) =>
+                  GameOverOverlay(game: game),
+            },
+          ),
+          const CrtScanlinesOverlay(),
+        ],
       ),
     );
   }

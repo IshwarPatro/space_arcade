@@ -4,6 +4,7 @@ import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
+import '../pixel_art.dart';
 import '../space_arcade_game.dart';
 import 'bullet.dart';
 
@@ -27,23 +28,22 @@ class Asteroid extends PositionComponent
   final int scoreValue;
 
   late final double _rotationSpeed;
-  late final List<Offset> _vertices;
+  late final List<String> _sprite;
   double _hitFlash = 0;
 
   @override
   Future<void> onLoad() async {
     await super.onLoad();
     final rng = Random();
-    _rotationSpeed = (rng.nextDouble() - 0.5) * 2.6;
+    _rotationSpeed = (rng.nextDouble() - 0.5) * 2.2;
+    _sprite = rng.nextBool() ? PixelSprites.asteroidA : PixelSprites.asteroidB;
 
-    const sides = 9;
-    _vertices = List.generate(sides, (i) {
-      final a = (i / sides) * pi * 2;
-      final r = radius * (0.76 + rng.nextDouble() * 0.28);
-      return Offset(cos(a) * r, sin(a) * r);
-    });
-
-    add(CircleHitbox(radius: radius * 0.86, position: Vector2.all(radius * 0.14)));
+    add(
+      CircleHitbox(
+        radius: radius * 0.85,
+        position: Vector2.all(radius * 0.15),
+      ),
+    );
   }
 
   @override
@@ -91,37 +91,16 @@ class Asteroid extends PositionComponent
 
   @override
   void render(Canvas canvas) {
-    canvas.save();
-    canvas.translate(size.x / 2, size.y / 2);
-
-    final path = Path()..addPolygon(_vertices, true);
-    final fillColor = _hitFlash > 0
-        ? const Color(0xFFF8FAFC)
-        : const Color(0xFF475569);
-    canvas.drawPath(path, Paint()..color = fillColor);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = const Color(0xFF94A3B8)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0,
+    drawPixelSprite(
+      canvas,
+      rows: _sprite,
+      palette: const {
+        'G': Color(0xFF64748B),
+        'D': Color(0xFF334155),
+      },
+      pixelSize: (radius * 2) / 10,
+      center: Offset(size.x / 2, size.y / 2),
+      overrideColor: _hitFlash > 0 ? Colors.white : null,
     );
-
-    // Subtle surface craters
-    if (_hitFlash <= 0) {
-      final craterPaint = Paint()..color = const Color(0xFF334155);
-      canvas.drawCircle(
-        Offset(-radius * 0.25, -radius * 0.15),
-        radius * 0.18,
-        craterPaint,
-      );
-      canvas.drawCircle(
-        Offset(radius * 0.22, radius * 0.2),
-        radius * 0.13,
-        craterPaint,
-      );
-    }
-
-    canvas.restore();
   }
 }
