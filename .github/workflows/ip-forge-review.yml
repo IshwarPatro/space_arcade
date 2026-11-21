@@ -1,0 +1,44 @@
+name: IP-FORGE Flutter Review
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ip-forge-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Install IP-FORGE (v0.2.0a1)
+        run: pip install "git+https://github.com/IshwarPatro/IP-FORGE.git@v0.2.0a1"
+
+      - name: Run IP-FORGE check
+        run: |
+          forge doctor . --flutter-bin "$(command -v flutter)"
+          forge inspect .
+          forge check . --flutter-bin "$(command -v flutter)" --markdown | tee ip-forge-report.md
+
+      - name: Upload IP-FORGE report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ip-forge-report
+          path: ip-forge-report.md

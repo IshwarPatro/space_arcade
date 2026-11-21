@@ -1,0 +1,6 @@
+schema_version: 1
+required_checks:
+  - analyze
+  - unit_widget
+fail_on:
+  - error
