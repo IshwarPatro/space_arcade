@@ -1,0 +1,516 @@
+import 'dart:math';
+
+import 'package:flame/events.dart';
+import 'package:flame/game.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../models/game_state.dart';
+import '../overlays/game_over_overlay.dart';
+import '../overlays/hud_overlay.dart';
+import '../overlays/pause_overlay.dart';
+import '../overlays/start_menu_overlay.dart';
+import '../services/score_repository.dart';
+import 'components/asteroid.dart';
+import 'components/bullet.dart';
+import 'components/enemy_ship.dart';
+import 'components/explosion.dart';
+import 'components/player_ship.dart';
+import 'components/power_up.dart';
+import 'components/starfield_component.dart';
+
+class SpaceArcadeGame extends FlameGame
+    with HasCollisionDetection, DragCallbacks, KeyboardEvents {
+  SpaceArcadeGame({ScoreRepository? scoreRepository})
+      : _scoreRepository = scoreRepository ?? ScoreRepository();
+
+  final ScoreRepository _scoreRepository;
+  final Random _rng = Random();
+
+  final ValueNotifier<HudSnapshot> hudNotifier =
+      ValueNotifier<HudSnapshot>(const HudSnapshot());
+
+  GamePhase phase = GamePhase.menu;
+
+  late final PlayerShip _player;
+  final Set<LogicalKeyboardKey> _pressedKeys = {};
+
+  double _enemySpawnTimer = 0;
+  double _asteroidSpawnTimer = 0;
+  double _waveTimer = 0;
+  double _waveBannerTimer = 0;
+  double _shakeTimer = 0;
+  double _shakeIntensity = 0;
+  bool _bossActive = false;
+
+  int _score = 0;
+  int _highScore = 0;
+  int _bestWave = 1;
+  int _wave = 1;
+  int _lives = 3;
+  int _enemiesDefeated = 0;
+  int _combo = 0;
+  bool _isNewHighScore = false;
+
+  static const int _maxLives = 5;
+  static const double _waveDuration = 16.0;
+
+  Vector2 get keyboardMovementVector {
+    var dx = 0.0;
+    var dy = 0.0;
+    if (_pressedKeys.contains(LogicalKeyboardKey.arrowLeft) ||
+        _pressedKeys.contains(LogicalKeyboardKey.keyA)) {
+      dx -= 1;
+    }
+    if (_pressedKeys.contains(LogicalKeyboardKey.arrowRight) ||
+        _pressedKeys.contains(LogicalKeyboardKey.keyD)) {
+      dx += 1;
+    }
+    if (_pressedKeys.contains(LogicalKeyboardKey.arrowUp) ||
+        _pressedKeys.contains(LogicalKeyboardKey.keyW)) {
+      dy -= 1;
+    }
+    if (_pressedKeys.contains(LogicalKeyboardKey.arrowDown) ||
+        _pressedKeys.contains(LogicalKeyboardKey.keyS)) {
+      dy += 1;
+    }
+    final vec = Vector2(dx, dy);
+    if (vec.length2 > 1) vec.normalize();
+    return vec;
+  }
+
+  @override
+  Color backgroundColor() => const Color(0xFF050714);
+
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    add(StarfieldComponent());
+    _player = PlayerShip();
+
+    final records = await _scoreRepository.loadRecords();
+    _highScore = records.highScore;
+    _bestWave = records.bestWave;
+    _emitHud();
+  }
+
+  void startGame() {
+    _clearBattlefield();
+    _score = 0;
+    _wave = 1;
+    _lives = 3;
+    _enemiesDefeated = 0;
+    _combo = 0;
+    _isNewHighScore = false;
+    _bossActive = false;
+    _waveTimer = 0;
+    _enemySpawnTimer = 0.6;
+    _asteroidSpawnTimer = 1.6;
+    _shakeTimer = 0;
+    _pressedKeys.clear();
+
+    if (!_player.isMounted) {
+      add(_player);
+    }
+    _player.resetPosition();
+
+    phase = GamePhase.playing;
+    resumeEngine();
+    overlays.remove(StartMenuOverlay.id);
+    overlays.remove(GameOverOverlay.id);
+    overlays.remove(PauseOverlay.id);
+    overlays.add(HudOverlay.id);
+
+    _showWaveBanner('WAVE 1');
+    _emitHud(clearBoss: true);
+  }
+
+  void pauseGame() {
+    if (phase != GamePhase.playing) return;
+    phase = GamePhase.paused;
+    pauseEngine();
+    overlays.add(PauseOverlay.id);
+  }
+
+  void resumeGame() {
+    if (phase != GamePhase.paused) return;
+    phase = GamePhase.playing;
+    overlays.remove(PauseOverlay.id);
+    resumeEngine();
+  }
+
+  void returnToMenu() {
+    _clearBattlefield();
+    if (_player.isMounted) {
+      _player.removeFromParent();
+    }
+    phase = GamePhase.menu;
+    resumeEngine();
+    overlays.remove(HudOverlay.id);
+    overlays.remove(PauseOverlay.id);
+    overlays.remove(GameOverOverlay.id);
+    overlays.add(StartMenuOverlay.id);
+    _emitHud(clearBoss: true, clearWaveBanner: true);
+  }
+
+  void _clearBattlefield() {
+    for (final child in children.toList()) {
+      if (child is EnemyShip ||
+          child is Asteroid ||
+          child is PlayerBullet ||
+          child is EnemyBullet ||
+          child is PowerUpPickup ||
+          child is ExplosionEffect ||
+          child is FloatingScoreText) {
+        child.removeFromParent();
+      }
+    }
+  }
+
+  void _showWaveBanner(String text) {
+    _waveBannerTimer = 2.0;
+    hudNotifier.value = hudNotifier.value.copyWith(waveBannerText: text);
+  }
+
+  @override
+  void onDragUpdate(DragUpdateEvent event) {
+    super.onDragUpdate(event);
+    if (phase == GamePhase.playing && _player.isMounted) {
+      _player.moveBy(event.localDelta);
+    }
+  }
+
+  @override
+  KeyEventResult onKeyEvent(
+    KeyEvent event,
+    Set<LogicalKeyboardKey> keysPressed,
+  ) {
+    _pressedKeys
+      ..clear()
+      ..addAll(keysPressed);
+
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape) {
+      if (phase == GamePhase.playing) {
+        pauseGame();
+      } else if (phase == GamePhase.paused) {
+        resumeGame();
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+
+    if (_shakeTimer > 0) {
+      _shakeTimer = max(0, _shakeTimer - dt);
+    }
+
+    if (phase != GamePhase.playing) return;
+
+    if (_waveBannerTimer > 0) {
+      _waveBannerTimer -= dt;
+      if (_waveBannerTimer <= 0) {
+        hudNotifier.value = hudNotifier.value.copyWith(clearWaveBanner: true);
+      }
+    }
+
+    // Wave progression (paused while a boss is active)
+    if (!_bossActive) {
+      _waveTimer += dt;
+      if (_waveTimer >= _waveDuration) {
+        _waveTimer = 0;
+        _advanceWave();
+      }
+
+      _enemySpawnTimer -= dt;
+      if (_enemySpawnTimer <= 0) {
+        _spawnEnemy();
+        final baseInterval = max(0.45, 1.35 - _wave * 0.08);
+        _enemySpawnTimer = baseInterval * (0.8 + _rng.nextDouble() * 0.45);
+      }
+
+      _asteroidSpawnTimer -= dt;
+      if (_asteroidSpawnTimer <= 0) {
+        _spawnAsteroid();
+        _asteroidSpawnTimer = max(1.1, 2.5 - _wave * 0.1) *
+            (0.8 + _rng.nextDouble() * 0.5);
+      }
+    }
+  }
+
+  void _advanceWave() {
+    _wave++;
+    if (_wave > _bestWave) {
+      _bestWave = _wave;
+    }
+
+    if (_wave % 3 == 0) {
+      _bossActive = true;
+      _showWaveBanner('BOSS WAVE $_wave');
+      add(
+        EnemyShip(
+          position: Vector2(size.x / 2, -70),
+          type: EnemyType.boss,
+          wave: _wave,
+        ),
+      );
+    } else {
+      _showWaveBanner('WAVE $_wave');
+    }
+    _emitHud();
+  }
+
+  void _spawnEnemy() {
+    if (size.x < 80) return;
+    final roll = _rng.nextDouble();
+    final EnemyType type;
+    if (_wave >= 2 && roll < 0.22) {
+      type = EnemyType.heavy;
+    } else if (roll < 0.58) {
+      type = EnemyType.striker;
+    } else {
+      type = EnemyType.scout;
+    }
+
+    final x = 36 + _rng.nextDouble() * (size.x - 72);
+    add(
+      EnemyShip(
+        position: Vector2(x, -36),
+        type: type,
+        wave: _wave,
+      ),
+    );
+  }
+
+  void _spawnAsteroid() {
+    if (size.x < 80) return;
+    final radius = 16.0 + _rng.nextDouble() * 16.0;
+    final x = radius + _rng.nextDouble() * (size.x - radius * 2);
+    final vx = (_rng.nextDouble() - 0.5) * 55;
+    final vy = 105 + _rng.nextDouble() * 75 + _wave * 6;
+    final hp = radius > 25 ? 3 : 2;
+
+    add(
+      Asteroid(
+        position: Vector2(x, -radius - 10),
+        radius: radius,
+        velocity: Vector2(vx, vy),
+        hp: hp,
+        scoreValue: radius > 25 ? 90 : 60,
+      ),
+    );
+  }
+
+  void _maybeDropPowerUp(Vector2 pos, {double chance = 0.16}) {
+    if (_rng.nextDouble() > chance) return;
+    final types = PowerUpType.values;
+    final type = types[_rng.nextInt(types.length)];
+    add(PowerUpPickup(position: pos, type: type));
+  }
+
+  void onEnemyDestroyed(EnemyShip enemy) {
+    _enemiesDefeated++;
+    _combo++;
+    final comboMultiplier = 1.0 + min(_combo, 10) * 0.05;
+    final points = (enemy.scoreValue * comboMultiplier).round();
+    _addScore(points);
+
+    final isBoss = enemy.type == EnemyType.boss;
+    spawnExplosion(
+      enemy.position.clone(),
+      color: enemy.accentColor,
+      radius: isBoss ? 68 : enemy.size.x * 0.72,
+      particleCount: isBoss ? 42 : 20,
+    );
+    add(
+      FloatingScoreText(
+        position: enemy.position.clone(),
+        text: '+$points',
+        color: isBoss ? const Color(0xFFFFBE0B) : const Color(0xFF00F5D4),
+      ),
+    );
+
+    if (isBoss) {
+      _bossActive = false;
+      triggerShake(intensity: 12, duration: 0.45);
+      HapticFeedback.heavyImpact();
+      _maybeDropPowerUp(enemy.position.clone(), chance: 1.0);
+      _emitHud(clearBoss: true);
+    } else {
+      triggerShake(intensity: 3.5, duration: 0.12);
+      HapticFeedback.selectionClick();
+      _maybeDropPowerUp(
+        enemy.position.clone(),
+        chance: enemy.type == EnemyType.heavy ? 0.34 : 0.15,
+      );
+      _emitHud();
+    }
+  }
+
+  void onAsteroidDestroyed(Vector2 pos, int points, double radius) {
+    _addScore(points);
+    spawnExplosion(
+      pos,
+      color: const Color(0xFF94A3B8),
+      radius: radius * 1.1,
+      particleCount: 14,
+    );
+    add(
+      FloatingScoreText(
+        position: pos,
+        text: '+$points',
+        color: const Color(0xFFCBD5E1),
+      ),
+    );
+    _maybeDropPowerUp(pos, chance: 0.10);
+    _emitHud();
+  }
+
+  void onPowerUpCollected(PowerUpType type, Vector2 pos) {
+    HapticFeedback.lightImpact();
+    add(
+      FloatingScoreText(
+        position: pos - Vector2(0, 26),
+        text: type.label,
+        color: type.color,
+      ),
+    );
+    _emitHud();
+  }
+
+  void healPlayer() {
+    if (_lives < _maxLives) {
+      _lives++;
+      _emitHud();
+    }
+  }
+
+  void onShieldBroken(Vector2 pos) {
+    triggerShake(intensity: 6, duration: 0.22);
+    HapticFeedback.mediumImpact();
+    spawnExplosion(
+      pos,
+      color: const Color(0xFF3A86FF),
+      radius: 42,
+      particleCount: 22,
+    );
+  }
+
+  void onPlayerHit(Vector2 pos) {
+    _lives = max(0, _lives - 1);
+    _combo = 0;
+    triggerShake(intensity: 9, duration: 0.3);
+    HapticFeedback.mediumImpact();
+    spawnExplosion(
+      pos,
+      color: const Color(0xFFFF4D6D),
+      radius: 38,
+      particleCount: 26,
+    );
+    _emitHud();
+
+    if (_lives <= 0) {
+      _triggerGameOver();
+    }
+  }
+
+  Future<void> _triggerGameOver() async {
+    phase = GamePhase.gameOver;
+    if (_player.isMounted) {
+      _player.removeFromParent();
+    }
+    final records = await _scoreRepository.saveRun(
+      score: _score,
+      wave: _wave,
+    );
+    _highScore = records.highScore;
+    _bestWave = records.bestWave;
+    _emitHud(clearBoss: true, clearWaveBanner: true);
+
+    overlays.remove(HudOverlay.id);
+    overlays.remove(PauseOverlay.id);
+    overlays.add(GameOverOverlay.id);
+  }
+
+  void _addScore(int points) {
+    _score += points;
+    if (_score > _highScore) {
+      _highScore = _score;
+      _isNewHighScore = true;
+    }
+  }
+
+  void updateBossHealth(double fraction, [String? name]) {
+    hudNotifier.value = hudNotifier.value.copyWith(
+      bossHealthFraction: fraction,
+      bossName: name,
+    );
+  }
+
+  void syncPowerUpState() {
+    if (!_player.isMounted) return;
+    hudNotifier.value = hudNotifier.value.copyWith(
+      hasShield: _player.hasShield,
+      rapidFireRemaining: _player.rapidFireRemaining,
+      tripleShotRemaining: _player.tripleShotRemaining,
+    );
+  }
+
+  void spawnExplosion(
+    Vector2 pos, {
+    required Color color,
+    double radius = 28,
+    int particleCount = 18,
+  }) {
+    add(
+      ExplosionEffect(
+        position: pos,
+        color: color,
+        radius: radius,
+        particleCount: particleCount,
+      ),
+    );
+  }
+
+  void triggerShake({double intensity = 6, double duration = 0.2}) {
+    _shakeIntensity = max(_shakeIntensity, intensity);
+    _shakeTimer = max(_shakeTimer, duration);
+  }
+
+  void _emitHud({bool clearBoss = false, bool clearWaveBanner = false}) {
+    hudNotifier.value = hudNotifier.value.copyWith(
+      score: _score,
+      highScore: _highScore,
+      bestWave: _bestWave,
+      wave: _wave,
+      lives: _lives,
+      maxLives: _maxLives,
+      enemiesDefeated: _enemiesDefeated,
+      combo: _combo,
+      isNewHighScore: _isNewHighScore,
+      hasShield: _player.isMounted && _player.hasShield,
+      rapidFireRemaining: _player.isMounted ? _player.rapidFireRemaining : 0,
+      tripleShotRemaining: _player.isMounted ? _player.tripleShotRemaining : 0,
+      clearBoss: clearBoss,
+      clearWaveBanner: clearWaveBanner,
+    );
+  }
+
+  @override
+  void render(Canvas canvas) {
+    if (_shakeTimer > 0) {
+      final dx = (_rng.nextDouble() * 2 - 1) * _shakeIntensity;
+      final dy = (_rng.nextDouble() * 2 - 1) * _shakeIntensity;
+      canvas.save();
+      canvas.translate(dx, dy);
+      super.render(canvas);
+      canvas.restore();
+    } else {
+      super.render(canvas);
+    }
+  }
+}
