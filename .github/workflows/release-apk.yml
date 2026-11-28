@@ -1,4 +1,4 @@
-name: Release Android APK
+name: Release Mobile Builds (Android & iOS)
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  build-and-release:
+  build-android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -37,27 +37,71 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release
 
-      - name: Prepare release artifacts
-        env:
-          TAG_NAME: ${{ github.ref_name }}
+      - name: Prepare Android artifact
         run: |
           mkdir -p release-artifacts
-          cp build/app/outputs/flutter-apk/app-release.apk "release-artifacts/space-arcade-${TAG_NAME}.apk"
-          (cd release-artifacts && sha256sum "space-arcade-${TAG_NAME}.apk" > "space-arcade-${TAG_NAME}.apk.sha256")
+          cp build/app/outputs/flutter-apk/app-release.apk "release-artifacts/space-arcade-android.apk"
+          (cd release-artifacts && sha256sum "space-arcade-android.apk" > "space-arcade-android.apk.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-release
+          path: release-artifacts/*
+
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build unsigned iOS release
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload release-artifacts
+          cp -r build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qr "release-artifacts/space-arcade-ios-unsigned.ipa" Payload
+          (cd release-artifacts && shasum -a 256 "space-arcade-ios-unsigned.ipa" > "space-arcade-ios-unsigned.ipa.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-release
+          path: release-artifacts/*
+
+  publish-release:
+    needs: [build-android, build-ios]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-artifacts
+          merge-multiple: true
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           name: "Space Arcade ${{ github.ref_name }}"
           generate_release_notes: true
           body: |
-            ## Space Arcade ${{ github.ref_name }} (Android APK)
+            ## Space Arcade ${{ github.ref_name }}
 
-            ### How to Install on Android
-            1. Download `space-arcade-${{ github.ref_name }}.apk` from the **Assets** section below.
-            2. Open the downloaded `.apk` file on your Android device.
-            3. If prompted, allow installation from your browser/files app ("Install unknown apps").
+            ### Android (APK)
+            1. Download `space-arcade-android.apk` from the **Assets** section below.
+            2. Open the `.apk` on your Android device and allow *Install unknown apps* if prompted.
+
+            ### iOS (Unsigned IPA)
+            1. Download `space-arcade-ios-unsigned.ipa` from **Assets**.
+            2. Sideload using **AltStore** or **Sideloadly** (or build directly via Xcode with `flutter run --release`).
 
             ### Highlights
             - 16-bit retro pixel-art spacecraft, enemies, asteroids, and Dreadnought boss battles
@@ -66,5 +110,4 @@ jobs:
             - Custom pixel-art launcher icon, native splash screen, and retro CRT boot screen
             - Local high score & best wave tracking
           files: |
-            release-artifacts/space-arcade-${{ github.ref_name }}.apk
-            release-artifacts/space-arcade-${{ github.ref_name }}.apk.sha256
+            all-artifacts/*

@@ -1,6 +1,23 @@
 # Space Arcade
 
-A classic vertical retro-pixel spacecraft arcade shooter built with Flutter and the [Flame](https://flame-engine.org/) 2D game engine.
+<p align="center">
+  <img src="assets/images/app_icon.png" alt="Space Arcade Logo" width="128" />
+</p>
+
+<p align="center">
+  <strong>A classic 16-bit retro pixel-art vertical spacecraft shooter built with Flutter & Flame.</strong>
+</p>
+
+## Download & Install
+
+| Platform | Download | How to Install |
+| :--- | :--- | :--- |
+| **Android (APK)** | [Download Latest Android APK](https://github.com/IshwarPatro/space_arcade/releases/latest/download/space-arcade-android.apk) | Download the `.apk` on your Android phone, tap to open, and allow *Install unknown apps* if prompted. |
+| **iOS (Unsigned IPA)** | [Download Latest iOS IPA](https://github.com/IshwarPatro/space_arcade/releases/latest/download/space-arcade-ios-unsigned.ipa) | Sideload the unsigned `.ipa` using **AltStore / Sideloadly**, or build directly to your iPhone via Xcode (`flutter run --release`). *(App Store / TestFlight coming in a future release.)* |
+
+> Check the [Latest Release](https://github.com/IshwarPatro/space_arcade/releases/latest) or [All Releases](https://github.com/IshwarPatro/space_arcade/releases) page for version history and `.sha256` checksums.
+
+---
 
 ## Features
 
