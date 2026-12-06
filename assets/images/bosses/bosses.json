@@ -1,3 +1,34 @@
 {
-  "bosses": []
+  "bosses": [
+    {
+      "id": "mkb_aag",
+      "name": "MKB AAG!",
+      "sheet": "bosses/mkb_aag_sheet.png",
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "stepTime": 0.14,
+      "introSound": "mkb_aag.mp3"
+    },
+    {
+      "id": "are_baap_re",
+      "name": "ARE BAAP RE!",
+      "sheet": "bosses/are_baap_re_sheet.png",
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "stepTime": 0.14,
+      "introSound": "are_baap_re.mp3"
+    },
+    {
+      "id": "raja_boss",
+      "name": "RAJA BOSS",
+      "sheet": "bosses/raja_boss_sheet.png",
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "stepTime": 0.14,
+      "introSound": "raja_gujjar.mp3"
+    }
+  ]
 }

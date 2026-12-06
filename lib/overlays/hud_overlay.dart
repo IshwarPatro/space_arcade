@@ -115,29 +115,57 @@ class HudOverlay extends StatelessWidget {
                             ),
                           ],
                         ),
-                        // Square pixel Pause button
+                        // Sound toggle & Pause buttons
                         Expanded(
                           child: Align(
                             alignment: Alignment.topRight,
-                            child: ArcadeIconButton(
-                              onPressed: game.pauseGame,
-                              tooltip: 'Pause',
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 4,
-                                    height: 14,
-                                    color: Colors.white,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ValueListenableBuilder<bool>(
+                                  valueListenable:
+                                      game.soundManager.mutedNotifier,
+                                  builder: (context, muted, _) {
+                                    return ArcadeIconButton(
+                                      onPressed: game.soundManager.toggleMute,
+                                      tooltip: muted ? 'Unmute' : 'Mute',
+                                      borderColor: muted
+                                          ? Colors.white38
+                                          : ArcadeColors.gold,
+                                      child: Icon(
+                                        muted
+                                            ? Icons.volume_off_rounded
+                                            : Icons.volume_up_rounded,
+                                        size: 18,
+                                        color: muted
+                                            ? Colors.white38
+                                            : ArcadeColors.gold,
+                                      ),
+                                    );
+                                  },
+                                ),
+                                const SizedBox(width: 8),
+                                ArcadeIconButton(
+                                  onPressed: game.pauseGame,
+                                  tooltip: 'Pause',
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 4,
+                                        height: 14,
+                                        color: Colors.white,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Container(
+                                        width: 4,
+                                        height: 14,
+                                        color: Colors.white,
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 4),
-                                  Container(
-                                    width: 4,
-                                    height: 14,
-                                    color: Colors.white,
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

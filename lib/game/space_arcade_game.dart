@@ -12,6 +12,7 @@ import '../overlays/pause_overlay.dart';
 import '../overlays/start_menu_overlay.dart';
 import '../services/boss_manifest.dart';
 import '../services/score_repository.dart';
+import '../services/sound_manager.dart';
 import 'components/asteroid.dart';
 import 'components/bullet.dart';
 import 'components/enemy_ship.dart';
@@ -26,6 +27,7 @@ class SpaceArcadeGame extends FlameGame
       : _scoreRepository = scoreRepository ?? ScoreRepository();
 
   final ScoreRepository _scoreRepository;
+  final SoundManager soundManager = SoundManager();
   final Random _rng = Random();
 
   final ValueNotifier<HudSnapshot> hudNotifier =
@@ -95,10 +97,11 @@ class SpaceArcadeGame extends FlameGame
     _bestWave = records.bestWave;
     _emitHud();
 
-    // Load optional custom pixel-art boss manifest in background.
+    // Load optional custom pixel-art boss manifest & sound settings in background.
     BossManifest.load().then((manifest) {
       _bossManifest = manifest;
     });
+    soundManager.init();
   }
 
   void startGame() {
@@ -129,6 +132,7 @@ class SpaceArcadeGame extends FlameGame
     overlays.add(HudOverlay.id);
 
     _showWaveBanner('WAVE 1');
+    soundManager.play('chalo.mp3', volume: 0.9);
     _emitHud(clearBoss: true);
   }
 
@@ -261,6 +265,11 @@ class SpaceArcadeGame extends FlameGame
       _showWaveBanner(
         customBoss != null ? 'BOSS: ${customBoss.name}' : 'BOSS WAVE $_wave',
       );
+      soundManager.play(
+        customBoss?.introSound ?? 'mkb_aag.mp3',
+        volume: 1.0,
+        minInterval: const Duration(milliseconds: 500),
+      );
       add(
         EnemyShip(
           position: Vector2(size.x / 2, -70),
@@ -349,11 +358,13 @@ class SpaceArcadeGame extends FlameGame
       _bossActive = false;
       triggerShake(intensity: 12, duration: 0.45);
       HapticFeedback.heavyImpact();
+      soundManager.play('mkb_aag.mp3', volume: 1.0);
       _maybeDropPowerUp(enemy.position.clone(), chance: 1.0);
       _emitHud(clearBoss: true);
     } else {
       triggerShake(intensity: 3.5, duration: 0.12);
       HapticFeedback.selectionClick();
+      soundManager.play('punch.mp3', volume: 0.45);
       _maybeDropPowerUp(
         enemy.position.clone(),
         chance: enemy.type == EnemyType.heavy ? 0.34 : 0.15,
@@ -383,6 +394,7 @@ class SpaceArcadeGame extends FlameGame
 
   void onPowerUpCollected(PowerUpType type, Vector2 pos) {
     HapticFeedback.lightImpact();
+    soundManager.play('anime_wow.mp3', volume: 0.85);
     add(
       FloatingScoreText(
         position: pos - Vector2(0, 26),
@@ -403,6 +415,7 @@ class SpaceArcadeGame extends FlameGame
   void onShieldBroken(Vector2 pos) {
     triggerShake(intensity: 6, duration: 0.22);
     HapticFeedback.mediumImpact();
+    soundManager.play('vine_boom.mp3', volume: 0.9);
     spawnExplosion(
       pos,
       color: const Color(0xFF3A86FF),
@@ -416,6 +429,10 @@ class SpaceArcadeGame extends FlameGame
     _combo = 0;
     triggerShake(intensity: 9, duration: 0.3);
     HapticFeedback.mediumImpact();
+    soundManager.play(
+      _lives <= 0 ? 'sad_violin.mp3' : 'faaah.mp3',
+      volume: 0.95,
+    );
     spawnExplosion(
       pos,
       color: const Color(0xFFFF4D6D),

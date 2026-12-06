@@ -19,7 +19,7 @@ class EnemyShip extends PositionComponent
     this.customBoss,
   }) : super(
           position: position,
-          size: customBoss != null ? Vector2(116, 116) : _sizeForType(type),
+          size: customBoss != null ? Vector2(148, 148) : _sizeForType(type),
           anchor: Anchor.center,
         ) {
     maxHp = _hpForType(type, wave);
@@ -113,8 +113,8 @@ class EnemyShip extends PositionComponent
           );
           _customBossSprite = SpriteAnimationComponent(
             animation: animation,
-            size: size - Vector2.all(10),
-            position: Vector2.all(5),
+            size: size,
+            position: Vector2.zero(),
             paint: Paint()
               ..filterQuality = FilterQuality.none
               ..isAntiAlias = false,
@@ -324,25 +324,18 @@ class EnemyShip extends PositionComponent
         final pulse = (_time * 6).floor().isEven;
 
         if (_customBossSprite != null) {
-          final frameColor = _hitFlash > 0
-              ? Colors.white
-              : (enraged
-                  ? (pulse ? const Color(0xFFFFBE0B) : const Color(0xFFFF2A6D))
-                  : const Color(0xFFFF006E));
-          // Retro neon arcade boss frame around the animated pixel GIF sprite
-          canvas.drawRect(
-            Rect.fromLTWH(0, 0, size.x, size.y),
-            Paint()
-              ..color = frameColor
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 3.5
-              ..isAntiAlias = false,
-          );
           if (_hitFlash > 0) {
-            canvas.drawRect(
-              Rect.fromLTWH(3, 3, size.x - 6, size.y - 6),
-              Paint()..color = Colors.white.withValues(alpha: 0.45),
+            _customBossSprite!.paint.colorFilter = const ColorFilter.mode(
+              Colors.white,
+              BlendMode.srcATop,
             );
+          } else if (enraged && pulse) {
+            _customBossSprite!.paint.colorFilter = ColorFilter.mode(
+              const Color(0xFFFF006E).withValues(alpha: 0.28),
+              BlendMode.srcATop,
+            );
+          } else {
+            _customBossSprite!.paint.colorFilter = null;
           }
           break;
         }

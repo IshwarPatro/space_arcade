@@ -11,6 +11,7 @@ class CustomBossConfig {
     required this.frameWidth,
     required this.frameHeight,
     required this.stepTime,
+    this.introSound,
   });
 
   factory CustomBossConfig.fromJson(Map<String, dynamic> json) {
@@ -22,6 +23,7 @@ class CustomBossConfig {
       frameWidth: (json['frameWidth'] as num?)?.toDouble() ?? 96.0,
       frameHeight: (json['frameHeight'] as num?)?.toDouble() ?? 96.0,
       stepTime: (json['stepTime'] as num?)?.toDouble() ?? 0.125,
+      introSound: json['introSound'] as String?,
     );
   }
 
@@ -32,6 +34,7 @@ class CustomBossConfig {
   final double frameWidth;
   final double frameHeight;
   final double stepTime;
+  final String? introSound;
 }
 
 class BossManifest {
