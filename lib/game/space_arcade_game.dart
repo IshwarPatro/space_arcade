@@ -479,10 +479,12 @@ class SpaceArcadeGame extends FlameGame
     triggerShake(intensity: 9, duration: 0.3);
     HapticFeedback.mediumImpact();
     if (_lives <= 0) {
-      final gameOverSfx = _rng.nextBool() ? 'sad_violin.mp3' : 'oh_no_laugh.mp3';
-      soundManager.play(gameOverSfx, volume: 0.95);
+      soundManager.play(
+        _isNewHighScore ? 'fahh_long.mp3' : 'fart.mp3',
+        volume: 1.0,
+      );
     } else {
-      const hitSounds = ['faaah.mp3', 'fahh_long.mp3', 'chicken_scream.mp3'];
+      const hitSounds = ['faaah.mp3', 'chicken_scream.mp3'];
       soundManager.play(
         hitSounds[_rng.nextInt(hitSounds.length)],
         volume: 0.9,
