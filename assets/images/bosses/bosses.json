@@ -49,6 +49,36 @@
       "frameHeight": 128,
       "stepTime": 0.14,
       "introSound": "alag_level.mp3"
+    },
+    {
+      "id": "chai_zilla",
+      "name": "CHAI-ZILLA",
+      "sheet": "bosses/chai_zilla_sheet.png",
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "stepTime": 0.14,
+      "introSound": "lekin_ye_sala.mp3"
+    },
+    {
+      "id": "space_auto",
+      "name": "SPACE AUTO MK-9",
+      "sheet": "bosses/space_auto_sheet.png",
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "stepTime": 0.14,
+      "introSound": "boss_alert.mp3"
+    },
+    {
+      "id": "samosa_overlord",
+      "name": "SAMOSA OVERLORD",
+      "sheet": "bosses/samosa_overlord_sheet.png",
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "stepTime": 0.14,
+      "introSound": "dexter_meme.mp3"
     }
   ]
 }

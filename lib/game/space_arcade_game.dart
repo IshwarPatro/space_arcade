@@ -122,6 +122,7 @@ class SpaceArcadeGame extends FlameGame
     final nextIdx = (_selectedSkin.index + delta) % values.length;
     _selectedSkin = values[nextIdx < 0 ? nextIdx + values.length : nextIdx];
     _scoreRepository.savePreferences(skin: _selectedSkin);
+    soundManager.play('ding.mp3', volume: 0.7);
     _emitHud();
   }
 
@@ -131,6 +132,7 @@ class SpaceArcadeGame extends FlameGame
     _selectedTerrain = values[nextIdx < 0 ? nextIdx + values.length : nextIdx];
     _activeTerrain = _selectedTerrain;
     _scoreRepository.savePreferences(terrain: _selectedTerrain);
+    soundManager.play('ding.mp3', volume: 0.7);
     _emitHud();
   }
 
@@ -311,6 +313,7 @@ class SpaceArcadeGame extends FlameGame
       );
     } else {
       _showWaveBanner('WAVE $_wave');
+      soundManager.play('alert.mp3', volume: 0.7);
     }
     _emitHud();
   }
@@ -403,7 +406,13 @@ class SpaceArcadeGame extends FlameGame
     } else {
       triggerShake(intensity: 3.5, duration: 0.12);
       HapticFeedback.selectionClick();
-      soundManager.play('punch.mp3', volume: 0.45);
+      if (_combo > 0 && _combo % 10 == 0) {
+        soundManager.play('funny_laugh.mp3', volume: 0.85);
+      } else if (_combo > 0 && _combo % 5 == 0) {
+        soundManager.play('shocked.mp3', volume: 0.8);
+      } else {
+        soundManager.play('punch.mp3', volume: 0.45);
+      }
       _maybeDropPowerUp(
         enemy.position.clone(),
         chance: enemy.type == EnemyType.heavy ? 0.34 : 0.15,
@@ -414,6 +423,7 @@ class SpaceArcadeGame extends FlameGame
 
   void onAsteroidDestroyed(Vector2 pos, int points, double radius) {
     _addScore(points);
+    soundManager.play('explosion.mp3', volume: 0.55);
     spawnExplosion(
       pos,
       color: const Color(0xFF94A3B8),
@@ -468,10 +478,16 @@ class SpaceArcadeGame extends FlameGame
     _combo = 0;
     triggerShake(intensity: 9, duration: 0.3);
     HapticFeedback.mediumImpact();
-    soundManager.play(
-      _lives <= 0 ? 'sad_violin.mp3' : 'faaah.mp3',
-      volume: 0.95,
-    );
+    if (_lives <= 0) {
+      final gameOverSfx = _rng.nextBool() ? 'sad_violin.mp3' : 'oh_no_laugh.mp3';
+      soundManager.play(gameOverSfx, volume: 0.95);
+    } else {
+      const hitSounds = ['faaah.mp3', 'fahh_long.mp3', 'chicken_scream.mp3'];
+      soundManager.play(
+        hitSounds[_rng.nextInt(hitSounds.length)],
+        volume: 0.9,
+      );
+    }
     spawnExplosion(
       pos,
       color: const Color(0xFFFF4D6D),
