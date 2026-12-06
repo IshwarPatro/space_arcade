@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spacecraftarcade/main.dart';
 import 'package:spacecraftarcade/models/game_state.dart';
+import 'package:spacecraftarcade/services/boss_manifest.dart';
 import 'package:spacecraftarcade/services/score_repository.dart';
 
 void main() {
@@ -48,6 +49,41 @@ void main() {
       expect(cleared.bossHealthFraction, isNull);
       expect(cleared.bossName, isNull);
       expect(cleared.waveBannerText, isNull);
+    });
+  });
+
+  group('BossManifest', () {
+    test('parses custom bosses and cycles by boss wave', () {
+      const raw = '''
+      {
+        "bosses": [
+          {
+            "id": "babu_rao",
+            "name": "BABU RAO",
+            "sheet": "bosses/babu_rao_sheet.png",
+            "frames": 8,
+            "frameWidth": 96,
+            "frameHeight": 96,
+            "stepTime": 0.125
+          },
+          {
+            "id": "jethalal",
+            "name": "JETHALAL",
+            "sheet": "bosses/jethalal_sheet.png",
+            "frames": 10,
+            "frameWidth": 96,
+            "frameHeight": 96,
+            "stepTime": 0.1
+          }
+        ]
+      }
+      ''';
+
+      final manifest = BossManifest.fromJsonString(raw);
+      expect(manifest.hasCustomBosses, isTrue);
+      expect(manifest.bossForWave(3)?.name, 'BABU RAO');
+      expect(manifest.bossForWave(6)?.name, 'JETHALAL');
+      expect(manifest.bossForWave(9)?.name, 'BABU RAO');
     });
   });
 

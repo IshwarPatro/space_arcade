@@ -88,6 +88,7 @@ flutter:
 
   assets:
     - assets/images/app_icon.png
+    - assets/images/bosses/
 
   fonts:
     - family: PressStart2P

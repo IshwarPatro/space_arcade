@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Raw source GIFs (converted pixel sprite sheets live in assets/images/bosses/)
+assets/raw_gifs/*.gif

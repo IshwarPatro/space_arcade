@@ -10,6 +10,7 @@ import '../overlays/game_over_overlay.dart';
 import '../overlays/hud_overlay.dart';
 import '../overlays/pause_overlay.dart';
 import '../overlays/start_menu_overlay.dart';
+import '../services/boss_manifest.dart';
 import '../services/score_repository.dart';
 import 'components/asteroid.dart';
 import 'components/bullet.dart';
@@ -33,6 +34,7 @@ class SpaceArcadeGame extends FlameGame
   GamePhase phase = GamePhase.menu;
 
   late final PlayerShip _player;
+  BossManifest _bossManifest = const BossManifest();
   final Set<LogicalKeyboardKey> _pressedKeys = {};
 
   double _enemySpawnTimer = 0;
@@ -92,6 +94,11 @@ class SpaceArcadeGame extends FlameGame
     _highScore = records.highScore;
     _bestWave = records.bestWave;
     _emitHud();
+
+    // Load optional custom pixel-art boss manifest in background.
+    BossManifest.load().then((manifest) {
+      _bossManifest = manifest;
+    });
   }
 
   void startGame() {
@@ -250,12 +257,16 @@ class SpaceArcadeGame extends FlameGame
 
     if (_wave % 3 == 0) {
       _bossActive = true;
-      _showWaveBanner('BOSS WAVE $_wave');
+      final customBoss = _bossManifest.bossForWave(_wave);
+      _showWaveBanner(
+        customBoss != null ? 'BOSS: ${customBoss.name}' : 'BOSS WAVE $_wave',
+      );
       add(
         EnemyShip(
           position: Vector2(size.x / 2, -70),
           type: EnemyType.boss,
           wave: _wave,
+          customBoss: customBoss,
         ),
       );
     } else {

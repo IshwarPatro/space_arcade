@@ -5,6 +5,7 @@ import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/game_state.dart';
+import '../../services/boss_manifest.dart';
 import '../pixel_art.dart';
 import '../space_arcade_game.dart';
 import 'bullet.dart';
@@ -15,9 +16,10 @@ class EnemyShip extends PositionComponent
     required Vector2 position,
     required this.type,
     required this.wave,
+    this.customBoss,
   }) : super(
           position: position,
-          size: _sizeForType(type),
+          size: customBoss != null ? Vector2(116, 116) : _sizeForType(type),
           anchor: Anchor.center,
         ) {
     maxHp = _hpForType(type, wave);
@@ -28,9 +30,12 @@ class EnemyShip extends PositionComponent
 
   final EnemyType type;
   final int wave;
+  final CustomBossConfig? customBoss;
   late final int maxHp;
   late int hp;
   late final int scoreValue;
+
+  SpriteAnimationComponent? _customBossSprite;
 
   double _baseX = 0;
   double _time = 0;
@@ -88,7 +93,37 @@ class EnemyShip extends PositionComponent
     };
 
     if (type == EnemyType.boss) {
-      game.updateBossHealth(1.0, 'DREADNOUGHT MK-${(wave / 3).ceil()}');
+      final bossLabel =
+          customBoss?.name ?? 'DREADNOUGHT MK-${(wave / 3).ceil()}';
+      game.updateBossHealth(1.0, bossLabel);
+
+      if (customBoss != null) {
+        try {
+          final image = await game.images.load(customBoss!.sheet);
+          final animation = SpriteAnimation.fromFrameData(
+            image,
+            SpriteAnimationData.sequenced(
+              amount: customBoss!.frames,
+              stepTime: customBoss!.stepTime,
+              textureSize: Vector2(
+                customBoss!.frameWidth,
+                customBoss!.frameHeight,
+              ),
+            ),
+          );
+          _customBossSprite = SpriteAnimationComponent(
+            animation: animation,
+            size: size - Vector2.all(10),
+            position: Vector2.all(5),
+            paint: Paint()
+              ..filterQuality = FilterQuality.none
+              ..isAntiAlias = false,
+          );
+          add(_customBossSprite!);
+        } catch (_) {
+          _customBossSprite = null;
+        }
+      }
     }
   }
 
@@ -287,6 +322,31 @@ class EnemyShip extends PositionComponent
       case EnemyType.boss:
         final enraged = hp < maxHp * 0.5;
         final pulse = (_time * 6).floor().isEven;
+
+        if (_customBossSprite != null) {
+          final frameColor = _hitFlash > 0
+              ? Colors.white
+              : (enraged
+                  ? (pulse ? const Color(0xFFFFBE0B) : const Color(0xFFFF2A6D))
+                  : const Color(0xFFFF006E));
+          // Retro neon arcade boss frame around the animated pixel GIF sprite
+          canvas.drawRect(
+            Rect.fromLTWH(0, 0, size.x, size.y),
+            Paint()
+              ..color = frameColor
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 3.5
+              ..isAntiAlias = false,
+          );
+          if (_hitFlash > 0) {
+            canvas.drawRect(
+              Rect.fromLTWH(3, 3, size.x - 6, size.y - 6),
+              Paint()..color = Colors.white.withValues(alpha: 0.45),
+            );
+          }
+          break;
+        }
+
         final coreColor = enraged
             ? (pulse ? const Color(0xFFFFBE0B) : const Color(0xFFFF2A6D))
             : const Color(0xFF00F5D4);
