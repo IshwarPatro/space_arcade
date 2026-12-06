@@ -29,6 +29,26 @@
       "frameHeight": 128,
       "stepTime": 0.14,
       "introSound": "raja_gujjar.mp3"
+    },
+    {
+      "id": "sheru_bhai",
+      "name": "SHERU BHAI",
+      "sheet": "bosses/sheru_bhai_sheet.png",
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "stepTime": 0.14,
+      "introSound": "sheru_bhai.mp3"
+    },
+    {
+      "id": "alag_level",
+      "name": "ALAG LEVEL BOSS",
+      "sheet": "bosses/alag_level_sheet.png",
+      "frames": 4,
+      "frameWidth": 128,
+      "frameHeight": 128,
+      "stepTime": 0.14,
+      "introSound": "alag_level.mp3"
     }
   ]
 }

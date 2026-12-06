@@ -36,18 +36,21 @@ class EnemyShip extends PositionComponent
   late final int scoreValue;
 
   SpriteAnimationComponent? _customBossSprite;
-
   double _baseX = 0;
   double _time = 0;
   double _fireTimer = 1.0;
   double _hitFlash = 0;
   double _bossDirection = 1;
+  int _bossAttackPhase = 0;
+  bool _bossEnragedAnnounced = false;
 
   static Vector2 _sizeForType(EnemyType type) {
     return switch (type) {
       EnemyType.scout => Vector2(44, 34),
       EnemyType.striker => Vector2(46, 38),
       EnemyType.heavy => Vector2(56, 44),
+      EnemyType.sniper => Vector2(44, 40),
+      EnemyType.kamikaze => Vector2(36, 36),
       EnemyType.boss => Vector2(144, 92),
     };
   }
@@ -58,7 +61,9 @@ class EnemyShip extends PositionComponent
       EnemyType.scout => 1 + (wave >= 5 ? 1 : 0),
       EnemyType.striker => 2 + scale,
       EnemyType.heavy => 5 + scale * 2,
-      EnemyType.boss => 38 + wave * 12,
+      EnemyType.sniper => 2 + scale,
+      EnemyType.kamikaze => 1 + (wave >= 4 ? 1 : 0),
+      EnemyType.boss => 42 + wave * 12,
     };
   }
 
@@ -67,6 +72,8 @@ class EnemyShip extends PositionComponent
       EnemyType.scout => 100,
       EnemyType.striker => 175,
       EnemyType.heavy => 300,
+      EnemyType.sniper => 225,
+      EnemyType.kamikaze => 150,
       EnemyType.boss => 1500 + wave * 250,
     };
   }
@@ -76,6 +83,8 @@ class EnemyShip extends PositionComponent
       EnemyType.scout => const Color(0xFFFF2A6D),
       EnemyType.striker => const Color(0xFFC77DFF),
       EnemyType.heavy => const Color(0xFFFF9F1C),
+      EnemyType.sniper => const Color(0xFF39FF14),
+      EnemyType.kamikaze => const Color(0xFFFF6B00),
       EnemyType.boss => const Color(0xFFFF006E),
     };
   }
@@ -83,13 +92,15 @@ class EnemyShip extends PositionComponent
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    add(RectangleHitbox.relative(Vector2(0.82, 0.82), parentSize: size));
+    add(RectangleHitbox.relative(Vector2(0.8, 0.8), parentSize: size));
 
     _fireTimer = switch (type) {
       EnemyType.scout => 999,
+      EnemyType.kamikaze => 999,
       EnemyType.striker => 1.2,
+      EnemyType.sniper => 1.0,
       EnemyType.heavy => 1.4,
-      EnemyType.boss => 1.1,
+      EnemyType.boss => 1.0,
     };
 
     if (type == EnemyType.boss) {
@@ -152,11 +163,33 @@ class EnemyShip extends PositionComponent
       case EnemyType.heavy:
         position.y += 78 * speedBoost * dt;
 
+      case EnemyType.sniper:
+        // Hovers near upper third while sniping, then retreats downward after 5s
+        final hoverY = game.size.y * 0.24;
+        if (_time < 5.0 && position.y < hoverY) {
+          position.y += 135 * dt;
+        } else if (_time >= 5.0) {
+          position.y += 145 * speedBoost * dt;
+        } else {
+          position.x = (_baseX + sin(_time * 2.0) * 38)
+              .clamp(size.x / 2, game.size.x - size.x / 2);
+        }
+
+      case EnemyType.kamikaze:
+        // Steers toward player's X while diving rapidly
+        final targetX = game.playerPosition.x;
+        final dx = (targetX - position.x).clamp(-130.0, 130.0);
+        position.x = (position.x + dx * 1.45 * dt)
+            .clamp(size.x / 2, game.size.x - size.x / 2);
+        position.y += 235 * speedBoost * dt;
+
       case EnemyType.boss:
         _updateBoss(dt);
     }
 
-    if (type != EnemyType.scout && position.y > 20) {
+    if (type != EnemyType.scout &&
+        type != EnemyType.kamikaze &&
+        position.y > 20) {
       _fireTimer -= dt;
       if (_fireTimer <= 0) {
         _fireWeapon();
@@ -169,18 +202,24 @@ class EnemyShip extends PositionComponent
   }
 
   void _updateBoss(double dt) {
-    const targetY = 136.0;
+    const targetY = 148.0;
     if (position.y < targetY) {
       position.y = min(targetY, position.y + 95 * dt);
       return;
     }
 
     final enraged = hp < maxHp * 0.5;
-    final horizontalSpeed = enraged ? 135.0 : 88.0;
-    position.x += _bossDirection * horizontalSpeed * dt;
-    position.y = targetY + sin(_time * 2.2) * 14;
+    if (enraged && !_bossEnragedAnnounced) {
+      _bossEnragedAnnounced = true;
+      game.soundManager.play('vine_boom.mp3', volume: 0.95);
+      game.triggerShake(intensity: 7, duration: 0.25);
+    }
 
-    final margin = size.x / 2 + 12;
+    final horizontalSpeed = enraged ? 148.0 : 94.0;
+    position.x += _bossDirection * horizontalSpeed * dt;
+    position.y = targetY + sin(_time * (enraged ? 3.2 : 2.1)) * 16;
+
+    final margin = size.x / 2 + 10;
     if (position.x <= margin) {
       position.x = margin;
       _bossDirection = 1;
@@ -190,9 +229,16 @@ class EnemyShip extends PositionComponent
     }
   }
 
+  Vector2 _aimDirectionToPlayer({double speed = 290}) {
+    final diff = game.playerPosition - position;
+    if (diff.length2 < 1) return Vector2(0, speed);
+    return diff.normalized() * speed;
+  }
+
   void _fireWeapon() {
     switch (type) {
       case EnemyType.scout:
+      case EnemyType.kamikaze:
         return;
 
       case EnemyType.striker:
@@ -201,6 +247,16 @@ class EnemyShip extends PositionComponent
           EnemyBullet(
             position: position + Vector2(0, size.y / 2),
             velocity: Vector2(0, 270),
+            color: accentColor,
+          ),
+        );
+
+      case EnemyType.sniper:
+        _fireTimer = 1.55;
+        game.add(
+          EnemyBullet(
+            position: position + Vector2(0, size.y * 0.45),
+            velocity: _aimDirectionToPlayer(speed: 330),
             color: accentColor,
           ),
         );
@@ -218,19 +274,89 @@ class EnemyShip extends PositionComponent
         }
 
       case EnemyType.boss:
-        final enraged = hp < maxHp * 0.5;
-        _fireTimer = enraged ? 0.82 : 1.15;
+        _fireBossPattern();
+    }
+  }
 
-        final count = enraged ? 5 : 3;
+  void _fireBossPattern() {
+    final enraged = hp < maxHp * 0.5;
+    final pattern = _bossAttackPhase % 4;
+    _bossAttackPhase++;
+
+    switch (pattern) {
+      case 0:
+        // Pattern 1: Classic sweeping fan spread
+        _fireTimer = enraged ? 0.85 : 1.15;
+        final count = enraged ? 7 : 5;
         final half = (count - 1) / 2;
         for (var i = 0; i < count; i++) {
-          final spread = (i - half) * 0.24;
+          final spread = (i - half) * 0.21;
           const speed = 265.0;
           game.add(
             EnemyBullet(
-              position: position + Vector2((i - half) * 18, size.y * 0.42),
+              position: position + Vector2((i - half) * 14, size.y * 0.35),
               velocity: Vector2(sin(spread) * speed, cos(spread) * speed),
-              color: accentColor,
+              color: const Color(0xFFFF006E),
+            ),
+          );
+        }
+
+      case 1:
+        // Pattern 2: Aimed Sniper Tri-Volley locked onto player
+        _fireTimer = enraged ? 0.8 : 1.1;
+        final baseAim = _aimDirectionToPlayer(speed: enraged ? 330 : 285);
+        final baseAngle = atan2(baseAim.x, baseAim.y);
+        for (final offset in [-0.14, 0.0, 0.14]) {
+          final a = baseAngle + offset;
+          final speed = enraged ? 330.0 : 285.0;
+          game.add(
+            EnemyBullet(
+              position: position + Vector2(0, size.y * 0.32),
+              velocity: Vector2(sin(a) * speed, cos(a) * speed),
+              color: const Color(0xFF00F5D4),
+            ),
+          );
+        }
+
+      case 2:
+        // Pattern 3: 360-degree Radial Ring Burst
+        _fireTimer = enraged ? 1.05 : 1.35;
+        final spokes = enraged ? 12 : 8;
+        final phaseShift = _time * 0.5;
+        for (var i = 0; i < spokes; i++) {
+          final angle = (i / spokes) * pi * 2 + phaseShift;
+          const speed = 220.0;
+          game.add(
+            EnemyBullet(
+              position: position.clone(),
+              velocity: Vector2(cos(angle) * speed, sin(angle) * speed),
+              color: const Color(0xFFFFBE0B),
+            ),
+          );
+        }
+
+      case 3:
+        // Pattern 4: Twin Side Streams + Escort Minion Drop
+        _fireTimer = enraged ? 1.1 : 1.45;
+        for (final side in [-1.0, 1.0]) {
+          game.add(
+            EnemyBullet(
+              position: position + Vector2(side * 46, size.y * 0.28),
+              velocity: Vector2(side * 32, 290),
+              color: const Color(0xFFC77DFF),
+            ),
+          );
+        }
+        // Spawn a minion escort when boss is settled
+        final escortType = enraged ? EnemyType.kamikaze : EnemyType.scout;
+        for (final side in [-1.0, 1.0]) {
+          final spawnX = (position.x + side * 66)
+              .clamp(36.0, game.size.x - 36.0);
+          game.add(
+            EnemyShip(
+              position: Vector2(spawnX, position.y + 36),
+              type: escortType,
+              wave: wave,
             ),
           );
         }
@@ -315,6 +441,38 @@ class EnemyShip extends PositionComponent
             'R': Color(0xFFFF2A6D),
           },
           pixelSize: 4.2,
+          center: center,
+          overrideColor: flash,
+        );
+
+      case EnemyType.sniper:
+        drawPixelSprite(
+          canvas,
+          rows: PixelSprites.sniperDrone,
+          palette: const {
+            'G': Color(0xFF39FF14),
+            'D': Color(0xFF14532D),
+            'W': Color(0xFFFFFFFF),
+            'C': Color(0xFF00F5D4),
+          },
+          pixelSize: 4,
+          center: center,
+          overrideColor: flash,
+        );
+
+      case EnemyType.kamikaze:
+        final frame = (_time * 10).floor().isEven
+            ? PixelSprites.kamikazeA
+            : PixelSprites.kamikazeB;
+        drawPixelSprite(
+          canvas,
+          rows: frame,
+          palette: const {
+            'R': Color(0xFFFF2A6D),
+            'Y': Color(0xFFFFBE0B),
+            'W': Color(0xFFFFFFFF),
+          },
+          pixelSize: 4,
           center: center,
           overrideColor: flash,
         );

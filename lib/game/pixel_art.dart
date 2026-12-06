@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../models/game_state.dart';
+
 /// Draws an ASCII-mapped pixel sprite onto [canvas] with crisp, non-antialiased
 /// square pixels centered around [center].
 void drawPixelSprite(
@@ -43,7 +45,7 @@ void drawPixelSprite(
 class PixelSprites {
   PixelSprites._();
 
-  // 13x14 Player Starfighter
+  // Skin 1: 13x14 Classic Vanguard Starfighter
   static const List<String> playerShip = [
     '......W......',
     '.....WWW.....',
@@ -68,6 +70,102 @@ class PixelSprites {
     'R': Color(0xFFFF2A6D),
     'O': Color(0xFF64748B),
   };
+
+  // Skin 2: 13x14 Crimson Viper (sleek swept-wing interceptor)
+  static const List<String> crimsonViper = [
+    '......Y......',
+    '.....RYR.....',
+    '.....RRR.....',
+    '....RRYRR....',
+    '....RYYYR....',
+    '...DRYYRD....',
+    '..DDRRRRRDD..',
+    '.DRRRWWWRRRD.',
+    'YDRRWWWWWRRDY',
+    'YDR.RRRRR.RDY',
+    'YD..R.R.R..DY',
+    'Y...D.R.D...Y',
+    '.....D.D.....',
+    '.....O.O.....',
+  ];
+
+  static const Map<String, Color> crimsonViperPalette = {
+    'R': Color(0xFFFF2A6D),
+    'D': Color(0xFF881337),
+    'Y': Color(0xFFFFBE0B),
+    'W': Color(0xFFFFF1F2),
+    'O': Color(0xFF64748B),
+  };
+
+  // Skin 3: 13x14 Neon Phantom (twin-prong stealth fighter)
+  static const List<String> neonPhantom = [
+    '...C.....C...',
+    '...P.....P...',
+    '..PP..C..PP..',
+    '..PP.CCC.PP..',
+    '.PPP.PCP.PPP.',
+    '.PPPPCCCPPPP.',
+    'CPPPPMMMPPPPC',
+    'CPPPPMMMPPPPC',
+    'CPP.PPPPP.PPC',
+    '.PP.PPPPP.PP.',
+    '.P..P.P.P..P.',
+    '....P.P.P....',
+    '....O...O....',
+    '.............',
+  ];
+
+  static const Map<String, Color> neonPhantomPalette = {
+    'P': Color(0xFF9333EA),
+    'M': Color(0xFFC77DFF),
+    'C': Color(0xFF00F5D4),
+    'O': Color(0xFF475569),
+  };
+
+  // Skin 4: 13x14 Gold Maharaja (royal gold & emerald cruiser)
+  static const List<String> goldMaharaja = [
+    '......G......',
+    '....G.G.G....',
+    '....GGGGG....',
+    '...GGEGEGG...',
+    '...GGEEEGG...',
+    '..GGGGGGGGG..',
+    '.BGGGWGGWGGB.',
+    'BBGGGGGGGGGBB',
+    'EBBGGAGAGGBBE',
+    'EBBGGGGGGGBBE',
+    'EB.GGAGAG.BBE',
+    'E..G.GGG.G..E',
+    '.....G.G.....',
+    '.....O.O.....',
+  ];
+
+  static const Map<String, Color> goldMaharajaPalette = {
+    'G': Color(0xFFFFBE0B),
+    'A': Color(0xFFB45309),
+    'E': Color(0xFF39FF14),
+    'B': Color(0xFF7E22CE),
+    'W': Color(0xFFFFFBEB),
+    'O': Color(0xFF64748B),
+  };
+
+  static List<String> rowsForSkin(ShipSkin skin) {
+    return switch (skin) {
+      ShipSkin.vanguard => playerShip,
+      ShipSkin.crimsonViper => crimsonViper,
+      ShipSkin.neonPhantom => neonPhantom,
+      ShipSkin.goldMaharaja => goldMaharaja,
+    };
+  }
+
+  static Map<String, Color> paletteForSkin(ShipSkin skin) {
+    return switch (skin) {
+      ShipSkin.vanguard => playerPalette,
+      ShipSkin.crimsonViper => crimsonViperPalette,
+      ShipSkin.neonPhantom => neonPhantomPalette,
+      ShipSkin.goldMaharaja => goldMaharajaPalette,
+    };
+  }
 
   // Animated thruster frames (5x4)
   static const List<String> thrusterA = [
@@ -139,7 +237,46 @@ class PixelSprites {
     '.RR.......RR.',
   ];
 
-  // 23x14 Dreadnought Boss
+  // 11x10 Sniper Drone (emerald precision hunter)
+  static const List<String> sniperDrone = [
+    '....GGG....',
+    '...GDDDG...',
+    '..GDDWDDG..',
+    '.GDDWWWDDG.',
+    'GGGGGGGGGGG',
+    'G..GGGGG..G',
+    'G...GCG...G',
+    '....GCG....',
+    '.....C.....',
+    '.....C.....',
+  ];
+
+  // 9x9 Kamikaze Swarmer (2 spinning flame frames)
+  static const List<String> kamikazeA = [
+    '....R....',
+    '...RYR...',
+    '..RYYYR..',
+    '.RYWWWRY.',
+    'RYYWWWYYR',
+    '.RYWWWRY.',
+    '..RYYYR..',
+    '...RYR...',
+    '....R....',
+  ];
+
+  static const List<String> kamikazeB = [
+    '.R.....R.',
+    '..R.Y.R..',
+    '..RYYYR..',
+    '.RYWWWRY.',
+    '..YWWWY..',
+    '.RYWWWRY.',
+    '..RYYYR..',
+    '..R.Y.R..',
+    '.R.....R.',
+  ];
+
+  // 23x14 Dreadnought Boss (fallback if no custom boss sheet)
   static const List<String> boss = [
     '....MMMMMMMMMMMMMMM....',
     '..MMDDDDDDDDDDDDDDDMM..',

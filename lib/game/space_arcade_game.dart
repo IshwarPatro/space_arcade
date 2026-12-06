@@ -55,9 +55,19 @@ class SpaceArcadeGame extends FlameGame
   int _enemiesDefeated = 0;
   int _combo = 0;
   bool _isNewHighScore = false;
+  ShipSkin _selectedSkin = ShipSkin.vanguard;
+  SpaceTerrain _selectedTerrain = SpaceTerrain.deepNebula;
+  SpaceTerrain _activeTerrain = SpaceTerrain.deepNebula;
 
   static const int _maxLives = 5;
   static const double _waveDuration = 16.0;
+
+  ShipSkin get selectedSkin => _selectedSkin;
+  SpaceTerrain get selectedTerrain => _selectedTerrain;
+  SpaceTerrain get activeTerrain => _activeTerrain;
+
+  Vector2 get playerPosition =>
+      _player.isMounted ? _player.position : Vector2(size.x / 2, size.y - 110);
 
   Vector2 get keyboardMovementVector {
     var dx = 0.0;
@@ -95,6 +105,9 @@ class SpaceArcadeGame extends FlameGame
     final records = await _scoreRepository.loadRecords();
     _highScore = records.highScore;
     _bestWave = records.bestWave;
+    _selectedSkin = records.selectedSkin;
+    _selectedTerrain = records.selectedTerrain;
+    _activeTerrain = _selectedTerrain;
     _emitHud();
 
     // Load optional custom pixel-art boss manifest & sound settings in background.
@@ -102,6 +115,23 @@ class SpaceArcadeGame extends FlameGame
       _bossManifest = manifest;
     });
     soundManager.init();
+  }
+
+  void cycleSkin(int delta) {
+    final values = ShipSkin.values;
+    final nextIdx = (_selectedSkin.index + delta) % values.length;
+    _selectedSkin = values[nextIdx < 0 ? nextIdx + values.length : nextIdx];
+    _scoreRepository.savePreferences(skin: _selectedSkin);
+    _emitHud();
+  }
+
+  void cycleTerrain(int delta) {
+    final values = SpaceTerrain.values;
+    final nextIdx = (_selectedTerrain.index + delta) % values.length;
+    _selectedTerrain = values[nextIdx < 0 ? nextIdx + values.length : nextIdx];
+    _activeTerrain = _selectedTerrain;
+    _scoreRepository.savePreferences(terrain: _selectedTerrain);
+    _emitHud();
   }
 
   void startGame() {
@@ -113,6 +143,7 @@ class SpaceArcadeGame extends FlameGame
     _combo = 0;
     _isNewHighScore = false;
     _bossActive = false;
+    _activeTerrain = _selectedTerrain;
     _waveTimer = 0;
     _enemySpawnTimer = 0.6;
     _asteroidSpawnTimer = 1.6;
@@ -288,9 +319,13 @@ class SpaceArcadeGame extends FlameGame
     if (size.x < 80) return;
     final roll = _rng.nextDouble();
     final EnemyType type;
-    if (_wave >= 2 && roll < 0.22) {
+    if (_wave >= 2 && roll < 0.16) {
       type = EnemyType.heavy;
-    } else if (roll < 0.58) {
+    } else if (_wave >= 2 && roll < 0.34) {
+      type = EnemyType.sniper;
+    } else if (roll < 0.52) {
+      type = EnemyType.kamikaze;
+    } else if (roll < 0.76) {
       type = EnemyType.striker;
     } else {
       type = EnemyType.scout;
@@ -359,6 +394,10 @@ class SpaceArcadeGame extends FlameGame
       triggerShake(intensity: 12, duration: 0.45);
       HapticFeedback.heavyImpact();
       soundManager.play('mkb_aag.mp3', volume: 1.0);
+      // Shift to next Space Terrain after defeating each boss!
+      final terrains = SpaceTerrain.values;
+      _activeTerrain = terrains[(_activeTerrain.index + 1) % terrains.length];
+      _showWaveBanner(_activeTerrain.label);
       _maybeDropPowerUp(enemy.position.clone(), chance: 1.0);
       _emitHud(clearBoss: true);
     } else {
@@ -520,6 +559,8 @@ class SpaceArcadeGame extends FlameGame
       enemiesDefeated: _enemiesDefeated,
       combo: _combo,
       isNewHighScore: _isNewHighScore,
+      selectedSkin: _selectedSkin,
+      selectedTerrain: _activeTerrain,
       hasShield: _player.isMounted && _player.hasShield,
       rapidFireRemaining: _player.isMounted ? _player.rapidFireRemaining : 0,
       tripleShotRemaining: _player.isMounted ? _player.tripleShotRemaining : 0,

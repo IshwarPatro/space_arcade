@@ -135,7 +135,7 @@ class PlayerShip extends PositionComponent
     final nose = Vector2(position.x, position.y - size.y * 0.52);
     final bulletColor = _rapidFireTimer > 0
         ? const Color(0xFFFFBE0B)
-        : const Color(0xFF00F5D4);
+        : game.selectedSkin.accentColor;
 
     if (_tripleShotTimer > 0) {
       const speed = 660.0;
@@ -233,11 +233,11 @@ class PlayerShip extends PositionComponent
       center: const Offset(0, 32),
     );
 
-    // Main 13x14 pixel starfighter
+    // Main 13x14 pixel starfighter (active skin)
     drawPixelSprite(
       canvas,
-      rows: PixelSprites.playerShip,
-      palette: PixelSprites.playerPalette,
+      rows: PixelSprites.rowsForSkin(game.selectedSkin),
+      palette: PixelSprites.paletteForSkin(game.selectedSkin),
       pixelSize: 4,
     );
 

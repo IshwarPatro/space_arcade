@@ -11,7 +11,79 @@ enum EnemyType {
   scout,
   striker,
   heavy,
+  sniper,
+  kamikaze,
   boss,
+}
+
+enum ShipSkin {
+  vanguard,
+  crimsonViper,
+  neonPhantom,
+  goldMaharaja,
+}
+
+extension ShipSkinMeta on ShipSkin {
+  String get label {
+    switch (this) {
+      case ShipSkin.vanguard:
+        return 'VANGUARD';
+      case ShipSkin.crimsonViper:
+        return 'CRIMSON VIPER';
+      case ShipSkin.neonPhantom:
+        return 'NEON PHANTOM';
+      case ShipSkin.goldMaharaja:
+        return 'GOLD MAHARAJA';
+    }
+  }
+
+  Color get accentColor {
+    switch (this) {
+      case ShipSkin.vanguard:
+        return const Color(0xFF00F5D4);
+      case ShipSkin.crimsonViper:
+        return const Color(0xFFFF2A6D);
+      case ShipSkin.neonPhantom:
+        return const Color(0xFFC77DFF);
+      case ShipSkin.goldMaharaja:
+        return const Color(0xFFFFBE0B);
+    }
+  }
+}
+
+enum SpaceTerrain {
+  deepNebula,
+  crimsonInferno,
+  cyberMatrix,
+  goldenGalaxy,
+}
+
+extension SpaceTerrainMeta on SpaceTerrain {
+  String get label {
+    switch (this) {
+      case SpaceTerrain.deepNebula:
+        return 'DEEP NEBULA';
+      case SpaceTerrain.crimsonInferno:
+        return 'CRIMSON INFERNO';
+      case SpaceTerrain.cyberMatrix:
+        return 'CYBER MATRIX';
+      case SpaceTerrain.goldenGalaxy:
+        return 'GOLDEN GALAXY';
+    }
+  }
+
+  Color get accentColor {
+    switch (this) {
+      case SpaceTerrain.deepNebula:
+        return const Color(0xFF38BDF8);
+      case SpaceTerrain.crimsonInferno:
+        return const Color(0xFFFF4D6D);
+      case SpaceTerrain.cyberMatrix:
+        return const Color(0xFF39FF14);
+      case SpaceTerrain.goldenGalaxy:
+        return const Color(0xFFFFBE0B);
+    }
+  }
 }
 
 enum PowerUpType {
@@ -76,6 +148,8 @@ class HudSnapshot {
     this.hasShield = false,
     this.rapidFireRemaining = 0,
     this.tripleShotRemaining = 0,
+    this.selectedSkin = ShipSkin.vanguard,
+    this.selectedTerrain = SpaceTerrain.deepNebula,
     this.bossHealthFraction,
     this.bossName,
     this.waveBannerText,
@@ -93,6 +167,8 @@ class HudSnapshot {
   final bool hasShield;
   final double rapidFireRemaining;
   final double tripleShotRemaining;
+  final ShipSkin selectedSkin;
+  final SpaceTerrain selectedTerrain;
   final double? bossHealthFraction;
   final String? bossName;
   final String? waveBannerText;
@@ -110,6 +186,8 @@ class HudSnapshot {
     bool? hasShield,
     double? rapidFireRemaining,
     double? tripleShotRemaining,
+    ShipSkin? selectedSkin,
+    SpaceTerrain? selectedTerrain,
     double? bossHealthFraction,
     bool clearBoss = false,
     String? bossName,
@@ -129,6 +207,8 @@ class HudSnapshot {
       hasShield: hasShield ?? this.hasShield,
       rapidFireRemaining: rapidFireRemaining ?? this.rapidFireRemaining,
       tripleShotRemaining: tripleShotRemaining ?? this.tripleShotRemaining,
+      selectedSkin: selectedSkin ?? this.selectedSkin,
+      selectedTerrain: selectedTerrain ?? this.selectedTerrain,
       bossHealthFraction:
           clearBoss ? null : (bossHealthFraction ?? this.bossHealthFraction),
       bossName: clearBoss ? null : (bossName ?? this.bossName),

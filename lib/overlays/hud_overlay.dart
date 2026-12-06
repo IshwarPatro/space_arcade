@@ -89,6 +89,14 @@ class HudOverlay extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            const SizedBox(height: 4),
+                            Text(
+                              hud.selectedTerrain.label,
+                              style: arcadeTextStyle(
+                                fontSize: 6,
+                                color: hud.selectedTerrain.accentColor,
+                              ),
+                            ),
                             const SizedBox(height: 8),
                             Row(
                               mainAxisSize: MainAxisSize.min,
