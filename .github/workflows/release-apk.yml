@@ -22,7 +22,6 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.35.7'
           channel: stable
           cache: true
 
@@ -55,7 +54,6 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.35.7'
           channel: stable
           cache: true
 
@@ -104,10 +102,11 @@ jobs:
             2. Sideload using **AltStore** or **Sideloadly** (or build directly via Xcode with `flutter run --release`).
 
             ### Highlights
-            - 16-bit retro pixel-art spacecraft, enemies, asteroids, and Dreadnought boss battles
-            - Touch-and-drag piloting with auto-fire cannons & haptic feedback
-            - Power-ups: Rapid Fire, Triple Spread, Energy Shield, and Hull Repair
-            - Custom pixel-art launcher icon, native splash screen, and retro CRT boot screen
-            - Local high score & best wave tracking
+            - **5 Playable Pixel Ships** with unique weapon styles (Pulse Laser, Twin Rapid, Spread Fan, Heavy Rail 2X, and Cyber Hornet's Continuous Green Laser)
+            - **3 Star Systems & 6 Explorable Worlds** (Deep Nebula, Asteroid Belt, Crimson Inferno, Solar Corona, Cyber Matrix, Void Singularity)
+            - **8 Enemy Archetypes** + **4 Shuffled Bosses** (Dreadnought, Solar Leviathan, Void Weaver, Cyber Hydra)
+            - **Cosmic Cthulhu** (Wave 1 awakening, then `2x` HP & a new attack every 10th wave) + **Golden Shield** drops on Waves 9, 19, 29...
+            - **1-Eye, 10-Wings Seraphim God** boss with telegraphed Blue Sonic Blast (Wave 1 + once randomly every 20 levels)
+            - **Overdrive `NOVA` Blast**, manual **`NUKE`** button (`-50%` Boss HP + detonation animation), **Heavy Laser**, **Red Rotate**, and **Golden Rotate** power-ups
           files: |
             all-artifacts/*
