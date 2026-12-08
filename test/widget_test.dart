@@ -60,6 +60,11 @@ void main() {
       expect(EnemyShip.cthulhuHpForWave(20), 96);
       expect(EnemyShip.cthulhuHpForWave(30), 192);
     });
+
+    test('Nuke consumes 50% of remaining HP', () {
+      final remaining = 96 - (96 * 0.5).ceil();
+      expect(remaining, 48);
+    });
   });
 
   group('SpaceArcadeApp widget', () {

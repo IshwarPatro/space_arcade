@@ -146,6 +146,39 @@ class EnemyShip extends PositionComponent
     }
   }
 
+  void applyDirectDamage(int amount) {
+    _hitFlash = 0.08;
+    if (_sentinelShield > 0) {
+      _sentinelShield = max(0, _sentinelShield - amount);
+      return;
+    }
+    hp -= amount;
+    if (type == EnemyType.boss || type == EnemyType.cthulhu) {
+      game.updateBossHealth((hp / maxHp).clamp(0.0, 1.0));
+      _checkCthulhuThreshold();
+    }
+    if (hp <= 0) {
+      game.onEnemyDestroyed(this);
+      removeFromParent();
+    }
+  }
+
+  /// Consumes [fraction] (e.g. 0.50) of the enemy's remaining HP.
+  int applyPercentRemainingDamage(double fraction) {
+    final dmg = max(1, (hp * fraction).ceil());
+    hp = max(0, hp - dmg);
+    _hitFlash = 0.18;
+    if (type == EnemyType.boss || type == EnemyType.cthulhu) {
+      game.updateBossHealth((hp / maxHp).clamp(0.0, 1.0));
+      _checkCthulhuThreshold();
+    }
+    if (hp <= 0) {
+      game.onEnemyDestroyed(this);
+      removeFromParent();
+    }
+    return dmg;
+  }
+
   void applyNovaDamage(int amount) {
     if (type == EnemyType.boss || type == EnemyType.cthulhu) {
       hp = max(1, hp - amount);
@@ -242,7 +275,7 @@ class EnemyShip extends PositionComponent
   }
 
   void _updateBoss(double dt) {
-    const targetY = 136.0;
+    const targetY = 196.0;
     if (position.y < targetY) {
       position.y = min(targetY, position.y + 95 * dt);
       return;

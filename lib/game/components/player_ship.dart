@@ -96,6 +96,8 @@ class PlayerShip extends PositionComponent
         final durability = game.goldenShieldDurabilityForUpcomingCthulhu();
         _goldenShieldMaxHp = durability;
         _goldenShieldHp = durability;
+      case PowerUpType.nuke:
+        game.add(NukeMissile(position: position - Vector2(0, size.y * 0.5)));
       case PowerUpType.repair:
         game.healPlayer();
     }
@@ -145,15 +147,27 @@ class PlayerShip extends PositionComponent
 
     _fireCooldown -= dt;
     if (_fireCooldown <= 0) {
-      _fire();
-      final baseInterval = switch (game.selectedSkin) {
-        ShipSkin.vanguard => 0.20,
-        ShipSkin.crimsonViper => 0.155,
-        ShipSkin.neonPhantom => 0.23,
-        ShipSkin.goldMaharaja => 0.28,
-        ShipSkin.cyberHornet => 0.26,
-      };
-      _fireCooldown = _rapidFireTimer > 0 ? baseInterval * 0.55 : baseInterval;
+      if (game.selectedSkin == ShipSkin.cyberHornet) {
+        final halfW = _tripleShotTimer > 0 ? 20.0 : 9.0;
+        game.applyLaserBeamDamage(
+          centerX: position.x,
+          halfWidth: halfW,
+          maxY: position.y - size.y * 0.45,
+          damage: 1,
+        );
+        _fireCooldown = _rapidFireTimer > 0 ? 0.055 : 0.095;
+      } else {
+        _fire();
+        final baseInterval = switch (game.selectedSkin) {
+          ShipSkin.vanguard => 0.20,
+          ShipSkin.crimsonViper => 0.155,
+          ShipSkin.neonPhantom => 0.23,
+          ShipSkin.goldMaharaja => 0.28,
+          ShipSkin.cyberHornet => 0.095,
+        };
+        _fireCooldown =
+            _rapidFireTimer > 0 ? baseInterval * 0.55 : baseInterval;
+      }
     }
   }
 
@@ -224,19 +238,8 @@ class PlayerShip extends PositionComponent
         }
 
       case ShipSkin.cyberHornet:
-        // Homing micro-missiles
-        final offsets = _tripleShotTimer > 0 ? [-16.0, 0.0, 16.0] : [-12.0, 12.0];
-        for (final dx in offsets) {
-          game.add(
-            PlayerBullet(
-              position: nose + Vector2(dx, 6),
-              velocity: Vector2(dx * 5, -520),
-              color: bulletColor,
-              homing: true,
-              size: Vector2(7, 15),
-            ),
-          );
-        }
+        // Handled by continuous green laser beam in update() & render()
+        break;
     }
   }
 
@@ -327,6 +330,55 @@ class PlayerShip extends PositionComponent
   void render(Canvas canvas) {
     if (_invulnerableTimer > 0 && ((_invulnerableTimer * 16).floor().isEven)) {
       return;
+    }
+
+    // Continuous green laser beam for Cyber Hornet
+    if (game.phase == GamePhase.playing &&
+        game.selectedSkin == ShipSkin.cyberHornet) {
+      final beamLength = position.y + 40;
+      final pulse = sin(_thrusterPhase * 1.4) * 1.5;
+      final outerW = (_tripleShotTimer > 0 ? 22.0 : 10.0) + pulse;
+      final coreW = (_tripleShotTimer > 0 ? 10.0 : 4.0);
+      final beamColor = _rapidFireTimer > 0
+          ? const Color(0xFF00F5D4)
+          : const Color(0xFF39FF14);
+
+      // Outer green pixel beam
+      canvas.drawRect(
+        Rect.fromLTWH(
+          size.x / 2 - outerW / 2,
+          -beamLength,
+          outerW,
+          beamLength + 4,
+        ),
+        Paint()
+          ..color = beamColor.withValues(alpha: 0.42)
+          ..isAntiAlias = false,
+      );
+      // Mid bright green beam
+      canvas.drawRect(
+        Rect.fromLTWH(
+          size.x / 2 - (outerW * 0.62) / 2,
+          -beamLength,
+          outerW * 0.62,
+          beamLength + 4,
+        ),
+        Paint()
+          ..color = beamColor
+          ..isAntiAlias = false,
+      );
+      // White-hot pixel core
+      canvas.drawRect(
+        Rect.fromLTWH(
+          size.x / 2 - coreW / 2,
+          -beamLength,
+          coreW,
+          beamLength + 4,
+        ),
+        Paint()
+          ..color = Colors.white
+          ..isAntiAlias = false,
+      );
     }
 
     canvas.save();

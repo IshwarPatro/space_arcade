@@ -79,6 +79,7 @@ class PowerUpPickup extends PositionComponent
       PowerUpType.tripleShot => '3X',
       PowerUpType.shield => 'S',
       PowerUpType.goldenShield => 'GS',
+      PowerUpType.nuke => 'NK',
       PowerUpType.repair => '+',
     };
 

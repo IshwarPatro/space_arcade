@@ -68,6 +68,80 @@ class SpaceArcadeGame extends FlameGame
   Vector2 get playerPosition =>
       _player.isMounted ? _player.position : Vector2(size.x / 2, size.y - 110);
 
+  EnemyShip? findActiveBoss() {
+    for (final child in children) {
+      if (child is EnemyShip &&
+          child.isMounted &&
+          (child.type == EnemyType.boss || child.type == EnemyType.cthulhu)) {
+        return child;
+      }
+    }
+    return null;
+  }
+
+  void applyLaserBeamDamage({
+    required double centerX,
+    required double halfWidth,
+    required double maxY,
+    required int damage,
+  }) {
+    for (final child in children.toList()) {
+      if (child is EnemyShip && child.isMounted) {
+        final enemyHalfW = child.size.x * 0.45;
+        if (child.position.y < maxY &&
+            child.position.y > -10 &&
+            (child.position.x - centerX).abs() <= halfWidth + enemyHalfW) {
+          child.applyDirectDamage(damage);
+        }
+      } else if (child is Asteroid && child.isMounted) {
+        if (child.position.y < maxY &&
+            child.position.y > -10 &&
+            (child.position.x - centerX).abs() <= halfWidth + child.radius) {
+          child.hp -= damage;
+          if (child.hp <= 0) {
+            onAsteroidDestroyed(
+              child.position.clone(),
+              child.scoreValue,
+              child.radius,
+            );
+            child.removeFromParent();
+          }
+        }
+      }
+    }
+  }
+
+  void onNukeDetonated(Vector2 pos, {required bool hitBoss}) {
+    triggerShake(intensity: 14, duration: 0.48);
+    HapticFeedback.heavyImpact();
+    spawnExplosion(
+      pos,
+      color: const Color(0xFFFF4D00),
+      radius: 120,
+      particleCount: 48,
+    );
+    add(
+      FloatingScoreText(
+        position: pos - Vector2(0, 24),
+        text: hitBoss ? '-50% NUKE!' : 'NUKE BLAST!',
+        color: const Color(0xFFFFBE0B),
+      ),
+    );
+    if (!hitBoss) {
+      for (final child in children.toList()) {
+        if (child is EnemyShip &&
+            child.isMounted &&
+            child.position.distanceTo(pos) < 150) {
+          child.applyDirectDamage(10);
+        } else if (child is Asteroid &&
+            child.isMounted &&
+            child.position.distanceTo(pos) < 150) {
+          child.destroyFromCollision();
+        }
+      }
+    }
+  }
+
   Vector2? findNearestEnemyPosition(Vector2 from) {
     Vector2? nearest;
     var bestDist2 = double.infinity;
@@ -277,6 +351,7 @@ class SpaceArcadeGame extends FlameGame
       if (child is EnemyShip ||
           child is Asteroid ||
           child is PlayerBullet ||
+          child is NukeMissile ||
           child is EnemyBullet ||
           child is PowerUpPickup ||
           child is ExplosionEffect ||
@@ -485,6 +560,11 @@ class SpaceArcadeGame extends FlameGame
 
   void _maybeDropPowerUp(Vector2 pos, {double chance = 0.16}) {
     if (_rng.nextDouble() > chance) return;
+    // 14% of random drops are a rare Homing Nuke Missile
+    if (_rng.nextDouble() < 0.14) {
+      add(PowerUpPickup(position: pos, type: PowerUpType.nuke));
+      return;
+    }
     const regularDrops = [
       PowerUpType.rapidFire,
       PowerUpType.tripleShot,

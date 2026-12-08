@@ -55,7 +55,7 @@ extension ShipSkinMeta on ShipSkin {
       case ShipSkin.goldMaharaja:
         return 'HEAVY RAIL 2X';
       case ShipSkin.cyberHornet:
-        return 'HOMING SEEKERS';
+        return 'GREEN LASER';
     }
   }
 
@@ -158,6 +158,7 @@ enum PowerUpType {
   tripleShot,
   shield,
   goldenShield,
+  nuke,
   repair,
 }
 
@@ -172,6 +173,8 @@ extension PowerUpMeta on PowerUpType {
         return 'SHIELD';
       case PowerUpType.goldenShield:
         return 'GOLD SHIELD';
+      case PowerUpType.nuke:
+        return 'NUKE';
       case PowerUpType.repair:
         return 'REPAIR';
     }
@@ -187,6 +190,8 @@ extension PowerUpMeta on PowerUpType {
         return const Color(0xFF3A86FF);
       case PowerUpType.goldenShield:
         return const Color(0xFFFFD700);
+      case PowerUpType.nuke:
+        return const Color(0xFFFF4D00);
       case PowerUpType.repair:
         return const Color(0xFF4ADE80);
     }
@@ -202,6 +207,8 @@ extension PowerUpMeta on PowerUpType {
         return Icons.shield;
       case PowerUpType.goldenShield:
         return Icons.verified_user;
+      case PowerUpType.nuke:
+        return Icons.local_fire_department;
       case PowerUpType.repair:
         return Icons.favorite;
     }
