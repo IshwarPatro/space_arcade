@@ -48,6 +48,8 @@ class SpaceArcadeGame extends FlameGame
   bool _redRotateDroppedForWave = false;
   int _heavyLaserBlockIndex = -1;
   int? _heavyLaserScheduledWave;
+  int _seraphBlockIndex = -1;
+  int? _seraphScheduledWave;
   final List<BossVariant> _bossDeck = [];
 
   int _score = 0;
@@ -405,6 +407,8 @@ class SpaceArcadeGame extends FlameGame
     _redRotateDroppedForWave = false;
     _heavyLaserBlockIndex = -1;
     _heavyLaserScheduledWave = null;
+    _seraphBlockIndex = -1;
+    _seraphScheduledWave = null;
     _bossDeck.clear();
     _activeTerrain = _selectedTerrain;
     _waveTimer = 0;
@@ -651,6 +655,20 @@ class SpaceArcadeGame extends FlameGame
       _bestWave = _wave;
     }
 
+    // Schedule Seraphim God once randomly per 20-level block (excluding Wave 1)
+    if (_wave >= 2) {
+      final seraphBlock = (_wave - 2) ~/ 20;
+      if (seraphBlock != _seraphBlockIndex) {
+        _seraphBlockIndex = seraphBlock;
+        final blockStart = seraphBlock * 20 + 2;
+        final candidates = [
+          for (var w = blockStart; w < blockStart + 20; w++)
+            if (w % 10 != 0) w,
+        ];
+        _seraphScheduledWave = candidates[_rng.nextInt(candidates.length)];
+      }
+    }
+
     if (_wave % 10 == 0) {
       _bossActive = true;
       final tier = EnemyShip.cthulhuTierForWave(_wave);
@@ -663,33 +681,8 @@ class SpaceArcadeGame extends FlameGame
         ),
       );
       _dropGoldenRotateForBoss();
-    } else if (_wave % 3 == 0) {
-      _bossActive = true;
-      // Random chance for the 1-Eye 10-Wings God Monster to appear on boss waves
-      if (_rng.nextDouble() < 0.28) {
-        _showWaveBanner('SERAPHIM GOD\nAPPEARS!');
-        add(
-          EnemyShip(
-            position: Vector2(size.x / 2, -70),
-            type: EnemyType.seraphGod,
-            wave: _wave,
-          ),
-        );
-      } else {
-        final variant = _drawShuffledBoss();
-        _showWaveBanner('${variant.title}\nBOSS WAVE $_wave');
-        add(
-          EnemyShip(
-            position: Vector2(size.x / 2, -70),
-            type: EnemyType.boss,
-            wave: _wave,
-            bossVariant: variant,
-          ),
-        );
-      }
-      _dropGoldenRotateForBoss();
-    } else if (_wave > 1 && _rng.nextDouble() < 0.14) {
-      // Random ambush appearance of the 1-Eye 10-Wings God Monster on non-boss waves
+    } else if (_seraphScheduledWave == _wave) {
+      _seraphScheduledWave = null;
       _bossActive = true;
       _showWaveBanner('SERAPHIM GOD\nAPPEARS!');
       add(
@@ -697,6 +690,19 @@ class SpaceArcadeGame extends FlameGame
           position: Vector2(size.x / 2, -70),
           type: EnemyType.seraphGod,
           wave: _wave,
+        ),
+      );
+      _dropGoldenRotateForBoss();
+    } else if (_wave % 3 == 0) {
+      _bossActive = true;
+      final variant = _drawShuffledBoss();
+      _showWaveBanner('${variant.title}\nBOSS WAVE $_wave');
+      add(
+        EnemyShip(
+          position: Vector2(size.x / 2, -70),
+          type: EnemyType.boss,
+          wave: _wave,
+          bossVariant: variant,
         ),
       );
       _dropGoldenRotateForBoss();
