@@ -26,6 +26,10 @@ class PlayerShip extends PositionComponent
   double _tilt = 0;
   double _rapidFireTimer = 0;
   double _tripleShotTimer = 0;
+  double _redRotateTimer = 0;
+  bool _hasGoldenRotate = false;
+  double _rotateLaserAngle = 0;
+  double _rotateTickCooldown = 0;
   bool _hasShield = false;
   int _goldenShieldHp = 0;
   int _goldenShieldMaxHp = 0;
@@ -36,6 +40,8 @@ class PlayerShip extends PositionComponent
   int get goldenShieldMaxHp => _goldenShieldMaxHp;
   double get rapidFireRemaining => _rapidFireTimer;
   double get tripleShotRemaining => _tripleShotTimer;
+  double get redRotateRemaining => _redRotateTimer;
+  bool get hasGoldenRotate => _hasGoldenRotate;
   bool get isInvulnerable => _invulnerableTimer > 0;
 
   @override
@@ -63,6 +69,10 @@ class PlayerShip extends PositionComponent
     _invulnerableTimer = 1.2;
     _rapidFireTimer = 0;
     _tripleShotTimer = 0;
+    _redRotateTimer = 0;
+    _hasGoldenRotate = false;
+    _rotateLaserAngle = 0;
+    _rotateTickCooldown = 0;
     _hasShield = false;
     _goldenShieldHp = 0;
     _goldenShieldMaxHp = 0;
@@ -84,20 +94,46 @@ class PlayerShip extends PositionComponent
     position.y = position.y.clamp(h * 0.22, h - 46.0);
   }
 
+  /// Clears active attack power-ups so attack styles never stack.
+  /// Shields (regular & golden) are explicitly preserved.
+  void _clearAttackPowerUps() {
+    _rapidFireTimer = 0;
+    _tripleShotTimer = 0;
+    _redRotateTimer = 0;
+    _hasGoldenRotate = false;
+  }
+
+  void clearGoldenRotate() {
+    if (!_hasGoldenRotate) return;
+    _hasGoldenRotate = false;
+    game.syncPowerUpState();
+  }
+
   void applyPowerUp(PowerUpType type) {
     switch (type) {
       case PowerUpType.rapidFire:
+        _clearAttackPowerUps();
         _rapidFireTimer = 8.5;
       case PowerUpType.tripleShot:
+        _clearAttackPowerUps();
         _tripleShotTimer = 9.0;
+      case PowerUpType.redRotate:
+        _clearAttackPowerUps();
+        _redRotateTimer = 5.0;
+      case PowerUpType.goldenRotate:
+        _clearAttackPowerUps();
+        _hasGoldenRotate = true;
+      case PowerUpType.heavyLaser:
+        _clearAttackPowerUps();
+        game.triggerHeavyLaserWaveClear();
+      case PowerUpType.nuke:
+        game.addNukeCharge();
       case PowerUpType.shield:
         _hasShield = true;
       case PowerUpType.goldenShield:
         final durability = game.goldenShieldDurabilityForUpcomingCthulhu();
         _goldenShieldMaxHp = durability;
         _goldenShieldHp = durability;
-      case PowerUpType.nuke:
-        game.add(NukeMissile(position: position - Vector2(0, size.y * 0.5)));
       case PowerUpType.repair:
         game.healPlayer();
     }
@@ -141,8 +177,26 @@ class PlayerShip extends PositionComponent
       _tripleShotTimer = max(0, _tripleShotTimer - dt);
       powerUpChanged = true;
     }
+    if (_redRotateTimer > 0) {
+      _redRotateTimer = max(0, _redRotateTimer - dt);
+      powerUpChanged = true;
+    }
     if (powerUpChanged) {
       game.syncPowerUpState();
+    }
+
+    // Rotating laser beams (Red Rotate damages all; Golden Rotate only counters enemy attacks)
+    if (_redRotateTimer > 0 || _hasGoldenRotate) {
+      _rotateLaserAngle += dt * 4.8;
+      _rotateTickCooldown -= dt;
+      if (_rotateTickCooldown <= 0) {
+        _rotateTickCooldown = 0.08;
+        if (_redRotateTimer > 0) {
+          game.applyRedRotateSweep(position, 138.0);
+        } else if (_hasGoldenRotate) {
+          game.applyGoldenRotateCounter(position, 128.0);
+        }
+      }
     }
 
     _fireCooldown -= dt;
@@ -379,6 +433,49 @@ class PlayerShip extends PositionComponent
           ..color = Colors.white
           ..isAntiAlias = false,
       );
+    }
+
+    // Rotating laser cross beams (Red Rotate / Golden Rotate)
+    if (game.phase == GamePhase.playing &&
+        (_redRotateTimer > 0 || _hasGoldenRotate)) {
+      final isGold = _hasGoldenRotate && _redRotateTimer <= 0;
+      final beamColor =
+          isGold ? const Color(0xFFFFD700) : const Color(0xFFFF1744);
+      final radius = isGold ? 128.0 : 138.0;
+
+      canvas.save();
+      canvas.translate(size.x / 2, size.y / 2);
+      canvas.rotate(_rotateLaserAngle);
+
+      final outerPaint = Paint()
+        ..color = beamColor.withValues(alpha: 0.45)
+        ..isAntiAlias = false;
+      final mainPaint = Paint()
+        ..color = beamColor
+        ..isAntiAlias = false;
+      final corePaint = Paint()
+        ..color = Colors.white
+        ..isAntiAlias = false;
+
+      // Cross rotating pixel laser arms
+      for (final rot in [0.0, pi / 2]) {
+        canvas.save();
+        canvas.rotate(rot);
+        canvas.drawRect(
+          Rect.fromLTWH(-radius, -6, radius * 2, 12),
+          outerPaint,
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(-radius, -3.5, radius * 2, 7),
+          mainPaint,
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(-radius, -1.5, radius * 2, 3),
+          corePaint,
+        );
+        canvas.restore();
+      }
+      canvas.restore();
     }
 
     canvas.save();

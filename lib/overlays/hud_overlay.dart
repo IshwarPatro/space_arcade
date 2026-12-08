@@ -154,6 +154,8 @@ class HudOverlay extends StatelessWidget {
                     // Active power-ups
                     if (hud.hasGoldenShield ||
                         hud.hasShield ||
+                        hud.hasGoldenRotate ||
+                        hud.redRotateRemaining > 0 ||
                         hud.rapidFireRemaining > 0 ||
                         hud.tripleShotRemaining > 0) ...[
                       const SizedBox(height: 8),
@@ -172,6 +174,17 @@ class HudOverlay extends StatelessWidget {
                             const _ArcadePowerChip(
                               type: PowerUpType.shield,
                               label: 'SHIELD',
+                            ),
+                          if (hud.hasGoldenRotate)
+                            const _ArcadePowerChip(
+                              type: PowerUpType.goldenRotate,
+                              label: 'GOLD ROTATE',
+                            ),
+                          if (hud.redRotateRemaining > 0)
+                            _ArcadePowerChip(
+                              type: PowerUpType.redRotate,
+                              label:
+                                  'RED ROTATE ${hud.redRotateRemaining.ceil()}S',
                             ),
                           if (hud.rapidFireRemaining > 0)
                             _ArcadePowerChip(
@@ -284,17 +297,36 @@ class HudOverlay extends StatelessWidget {
                         ),
                       ],
                     ),
-                    // Tactile Nova Blast button when 100% charged
-                    if (hud.overdriveReady)
-                      ArcadeButton(
-                        label: 'NOVA',
-                        onPressed: game.triggerNovaBlast,
-                        color: ArcadeColors.gold,
-                        textColor: ArcadeColors.bg,
-                        width: 104,
-                        height: 40,
-                        fontSize: 11,
-                      ),
+                    // Tactile NUKE & NOVA Blast buttons side-by-side
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (hud.nukeCount > 0) ...[
+                          ArcadeButton(
+                            label: hud.nukeCount > 1
+                                ? 'NUKE x${hud.nukeCount}'
+                                : 'NUKE',
+                            onPressed: game.releaseNuke,
+                            color: const Color(0xFFFF4D00),
+                            textColor: Colors.white,
+                            width: 108,
+                            height: 40,
+                            fontSize: 10,
+                          ),
+                          if (hud.overdriveReady) const SizedBox(width: 8),
+                        ],
+                        if (hud.overdriveReady)
+                          ArcadeButton(
+                            label: 'NOVA',
+                            onPressed: game.triggerNovaBlast,
+                            color: ArcadeColors.gold,
+                            textColor: ArcadeColors.bg,
+                            width: 96,
+                            height: 40,
+                            fontSize: 11,
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),

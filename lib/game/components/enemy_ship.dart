@@ -15,6 +15,7 @@ class EnemyShip extends PositionComponent
     required Vector2 position,
     required this.type,
     required this.wave,
+    this.bossVariant = BossVariant.dreadnought,
   }) : super(
           position: position,
           size: _sizeForType(type),
@@ -29,6 +30,7 @@ class EnemyShip extends PositionComponent
 
   final EnemyType type;
   final int wave;
+  final BossVariant bossVariant;
   late final int maxHp;
   late int hp;
   late final int scoreValue;
@@ -106,7 +108,7 @@ class EnemyShip extends PositionComponent
       EnemyType.bomber => const Color(0xFF38BDF8),
       EnemyType.sentinel => const Color(0xFFFFBE0B),
       EnemyType.cthulhu => const Color(0xFF10B981),
-      EnemyType.boss => const Color(0xFFFF006E),
+      EnemyType.boss => bossVariant.color,
     };
   }
 
@@ -129,7 +131,10 @@ class EnemyShip extends PositionComponent
     };
 
     if (type == EnemyType.boss) {
-      game.updateBossHealth(1.0, 'DREADNOUGHT MK-${(wave / 3).ceil()}');
+      game.updateBossHealth(
+        1.0,
+        '${bossVariant.title} MK-${(wave / 3).ceil()}',
+      );
     } else if (type == EnemyType.cthulhu) {
       final tier = cthulhuTierForWave(wave);
       final title = tier == 0 ? 'CTHULHU (AWAKENING)' : 'CTHULHU TIER $tier';
@@ -381,8 +386,17 @@ class EnemyShip extends PositionComponent
         _fireCthulhuAttack();
 
       case EnemyType.boss:
-        // Single clean attack pattern: sweeping fan spread
-        final enraged = hp < maxHp * 0.5;
+        _fireBossVariantAttack();
+    }
+  }
+
+  /// Each shuffled BossVariant uses its own distinct signature attack style.
+  void _fireBossVariantAttack() {
+    final enraged = hp < maxHp * 0.5;
+
+    switch (bossVariant) {
+      case BossVariant.dreadnought:
+        // Sweeping Fan Spread
         _fireTimer = enraged ? 0.85 : 1.15;
         final count = enraged ? 5 : 3;
         final half = (count - 1) / 2;
@@ -397,6 +411,62 @@ class EnemyShip extends PositionComponent
             ),
           );
         }
+
+      case BossVariant.solarLeviathan:
+        // Aimed Solar Tri-Volley locked onto player
+        _fireTimer = enraged ? 0.82 : 1.15;
+        final speed = enraged ? 330.0 : 285.0;
+        final aim = _aimDirectionToPlayer(speed: speed);
+        final baseAngle = atan2(aim.x, aim.y);
+        for (final offset in [-0.15, 0.0, 0.15]) {
+          final a = baseAngle + offset;
+          game.add(
+            EnemyBullet(
+              position: position + Vector2(0, size.y * 0.35),
+              velocity: Vector2(sin(a) * speed, cos(a) * speed),
+              color: accentColor,
+            ),
+          );
+        }
+
+      case BossVariant.voidWeaver:
+        // Expanding 360-degree Radial Void Ring
+        _fireTimer = enraged ? 1.05 : 1.35;
+        final spokes = enraged ? 10 : 8;
+        final shift = _time * 0.5;
+        for (var i = 0; i < spokes; i++) {
+          final angle = (i / spokes) * pi * 2 + shift;
+          const speed = 220.0;
+          game.add(
+            EnemyBullet(
+              position: position.clone(),
+              velocity: Vector2(cos(angle) * speed, sin(angle) * speed),
+              color: accentColor,
+            ),
+          );
+        }
+
+      case BossVariant.cyberHydra:
+        // Twin Rapid Curtain + Drifting Plasma Mine
+        _fireTimer = enraged ? 0.95 : 1.25;
+        for (final dx in [-36.0, 36.0]) {
+          game.add(
+            EnemyBullet(
+              position: position + Vector2(dx, size.y * 0.42),
+              velocity: Vector2(0, 290),
+              color: accentColor,
+            ),
+          );
+        }
+        game.add(
+          EnemyBullet(
+            position: position + Vector2(0, size.y * 0.45),
+            velocity: Vector2(0, 75),
+            color: const Color(0xFFFF2A6D),
+            isMine: true,
+            lifeSeconds: 5.0,
+          ),
+        );
     }
   }
 
@@ -664,6 +734,12 @@ class EnemyShip extends PositionComponent
       case EnemyType.boss:
         final enraged = hp < maxHp * 0.5;
         final pulse = (_time * 6).floor().isEven;
+        final hullDark = switch (bossVariant) {
+          BossVariant.dreadnought => const Color(0xFF2B1055),
+          BossVariant.solarLeviathan => const Color(0xFF451A03),
+          BossVariant.voidWeaver => const Color(0xFF1E1B4B),
+          BossVariant.cyberHydra => const Color(0xFF052E16),
+        };
         final coreColor = enraged
             ? (pulse ? const Color(0xFFFFBE0B) : const Color(0xFFFF2A6D))
             : const Color(0xFF00F5D4);
@@ -671,8 +747,8 @@ class EnemyShip extends PositionComponent
           canvas,
           rows: PixelSprites.boss,
           palette: {
-            'M': enraged ? const Color(0xFFFF2A6D) : const Color(0xFFFF006E),
-            'D': const Color(0xFF2B1055),
+            'M': enraged ? const Color(0xFFFF2A6D) : bossVariant.color,
+            'D': hullDark,
             'C': coreColor,
             'c': coreColor,
             'W': const Color(0xFFFFFFFF),

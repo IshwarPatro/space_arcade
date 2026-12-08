@@ -20,6 +20,41 @@ enum EnemyType {
   boss,
 }
 
+enum BossVariant {
+  dreadnought,
+  solarLeviathan,
+  voidWeaver,
+  cyberHydra,
+}
+
+extension BossVariantMeta on BossVariant {
+  String get title {
+    switch (this) {
+      case BossVariant.dreadnought:
+        return 'DREADNOUGHT';
+      case BossVariant.solarLeviathan:
+        return 'SOLAR LEVIATHAN';
+      case BossVariant.voidWeaver:
+        return 'VOID WEAVER';
+      case BossVariant.cyberHydra:
+        return 'CYBER HYDRA';
+    }
+  }
+
+  Color get color {
+    switch (this) {
+      case BossVariant.dreadnought:
+        return const Color(0xFFFF006E);
+      case BossVariant.solarLeviathan:
+        return const Color(0xFFFF9F1C);
+      case BossVariant.voidWeaver:
+        return const Color(0xFFC77DFF);
+      case BossVariant.cyberHydra:
+        return const Color(0xFF39FF14);
+    }
+  }
+}
+
 enum ShipSkin {
   vanguard,
   crimsonViper,
@@ -159,6 +194,9 @@ enum PowerUpType {
   shield,
   goldenShield,
   nuke,
+  heavyLaser,
+  redRotate,
+  goldenRotate,
   repair,
 }
 
@@ -175,6 +213,12 @@ extension PowerUpMeta on PowerUpType {
         return 'GOLD SHIELD';
       case PowerUpType.nuke:
         return 'NUKE';
+      case PowerUpType.heavyLaser:
+        return 'HEAVY LASER';
+      case PowerUpType.redRotate:
+        return 'RED ROTATE';
+      case PowerUpType.goldenRotate:
+        return 'GOLD ROTATE';
       case PowerUpType.repair:
         return 'REPAIR';
     }
@@ -192,6 +236,12 @@ extension PowerUpMeta on PowerUpType {
         return const Color(0xFFFFD700);
       case PowerUpType.nuke:
         return const Color(0xFFFF4D00);
+      case PowerUpType.heavyLaser:
+        return const Color(0xFFFF1744);
+      case PowerUpType.redRotate:
+        return const Color(0xFFFF2A6D);
+      case PowerUpType.goldenRotate:
+        return const Color(0xFFFFD700);
       case PowerUpType.repair:
         return const Color(0xFF4ADE80);
     }
@@ -209,6 +259,12 @@ extension PowerUpMeta on PowerUpType {
         return Icons.verified_user;
       case PowerUpType.nuke:
         return Icons.local_fire_department;
+      case PowerUpType.heavyLaser:
+        return Icons.flash_on;
+      case PowerUpType.redRotate:
+        return Icons.autorenew;
+      case PowerUpType.goldenRotate:
+        return Icons.sync;
       case PowerUpType.repair:
         return Icons.favorite;
     }
@@ -226,12 +282,15 @@ class HudSnapshot {
     this.enemiesDefeated = 0,
     this.combo = 0,
     this.overdriveCharge = 0.0,
+    this.nukeCount = 0,
     this.isNewHighScore = false,
     this.hasShield = false,
     this.goldenShieldHp = 0,
     this.goldenShieldMaxHp = 0,
     this.rapidFireRemaining = 0,
     this.tripleShotRemaining = 0,
+    this.redRotateRemaining = 0,
+    this.hasGoldenRotate = false,
     this.selectedSkin = ShipSkin.vanguard,
     this.selectedTerrain = SpaceTerrain.deepNebula,
     this.bossHealthFraction,
@@ -248,12 +307,15 @@ class HudSnapshot {
   final int enemiesDefeated;
   final int combo;
   final double overdriveCharge;
+  final int nukeCount;
   final bool isNewHighScore;
   final bool hasShield;
   final int goldenShieldHp;
   final int goldenShieldMaxHp;
   final double rapidFireRemaining;
   final double tripleShotRemaining;
+  final double redRotateRemaining;
+  final bool hasGoldenRotate;
   final ShipSkin selectedSkin;
   final SpaceTerrain selectedTerrain;
   final double? bossHealthFraction;
@@ -275,12 +337,15 @@ class HudSnapshot {
     int? enemiesDefeated,
     int? combo,
     double? overdriveCharge,
+    int? nukeCount,
     bool? isNewHighScore,
     bool? hasShield,
     int? goldenShieldHp,
     int? goldenShieldMaxHp,
     double? rapidFireRemaining,
     double? tripleShotRemaining,
+    double? redRotateRemaining,
+    bool? hasGoldenRotate,
     ShipSkin? selectedSkin,
     SpaceTerrain? selectedTerrain,
     double? bossHealthFraction,
@@ -299,12 +364,15 @@ class HudSnapshot {
       enemiesDefeated: enemiesDefeated ?? this.enemiesDefeated,
       combo: combo ?? this.combo,
       overdriveCharge: overdriveCharge ?? this.overdriveCharge,
+      nukeCount: nukeCount ?? this.nukeCount,
       isNewHighScore: isNewHighScore ?? this.isNewHighScore,
       hasShield: hasShield ?? this.hasShield,
       goldenShieldHp: goldenShieldHp ?? this.goldenShieldHp,
       goldenShieldMaxHp: goldenShieldMaxHp ?? this.goldenShieldMaxHp,
       rapidFireRemaining: rapidFireRemaining ?? this.rapidFireRemaining,
       tripleShotRemaining: tripleShotRemaining ?? this.tripleShotRemaining,
+      redRotateRemaining: redRotateRemaining ?? this.redRotateRemaining,
+      hasGoldenRotate: hasGoldenRotate ?? this.hasGoldenRotate,
       selectedSkin: selectedSkin ?? this.selectedSkin,
       selectedTerrain: selectedTerrain ?? this.selectedTerrain,
       bossHealthFraction:

@@ -44,6 +44,10 @@ class SpaceArcadeGame extends FlameGame
   bool _bossActive = false;
   bool _initialCthulhuSpawned = false;
   bool _goldenShieldDroppedForWave = false;
+  bool _redRotateDroppedForWave = false;
+  int _heavyLaserBlockIndex = -1;
+  int? _heavyLaserScheduledWave;
+  final List<BossVariant> _bossDeck = [];
 
   int _score = 0;
   int _highScore = 0;
@@ -53,6 +57,7 @@ class SpaceArcadeGame extends FlameGame
   int _enemiesDefeated = 0;
   int _combo = 0;
   double _overdriveCharge = 0.0;
+  int _nukeCount = 0;
   bool _isNewHighScore = false;
   ShipSkin _selectedSkin = ShipSkin.vanguard;
   SpaceTerrain _selectedTerrain = SpaceTerrain.deepNebula;
@@ -111,18 +116,109 @@ class SpaceArcadeGame extends FlameGame
     }
   }
 
-  void onNukeDetonated(Vector2 pos, {required bool hitBoss}) {
-    triggerShake(intensity: 14, duration: 0.48);
+  BossVariant _drawShuffledBoss() {
+    if (_bossDeck.isEmpty) {
+      _bossDeck
+        ..addAll(BossVariant.values)
+        ..shuffle(_rng);
+    }
+    return _bossDeck.removeLast();
+  }
+
+  void addNukeCharge() {
+    _nukeCount++;
+    _emitHud();
+  }
+
+  void releaseNuke() {
+    if (phase != GamePhase.playing || _nukeCount <= 0 || !_player.isMounted) {
+      return;
+    }
+    _nukeCount--;
+    HapticFeedback.mediumImpact();
+    add(NukeMissile(position: _player.position - Vector2(0, _player.size.y * 0.5)));
+    _emitHud();
+  }
+
+  void triggerHeavyLaserWaveClear() {
+    if (phase != GamePhase.playing) return;
+    triggerShake(intensity: 13, duration: 0.55);
     HapticFeedback.heavyImpact();
-    spawnExplosion(
-      pos,
-      color: const Color(0xFFFF4D00),
-      radius: 120,
-      particleCount: 48,
-    );
+    add(HeavyLaserSweepEffect(viewportSize: size.clone()));
+
+    // Clear every enemy, asteroid, and enemy bullet on the wave
+    for (final child in children.toList()) {
+      if (child is EnemyBullet) {
+        child.removeFromParent();
+      } else if (child is Asteroid) {
+        onAsteroidDestroyed(
+          child.position.clone(),
+          child.scoreValue,
+          child.radius,
+        );
+        child.removeFromParent();
+      } else if (child is EnemyShip) {
+        onEnemyDestroyed(child);
+        child.removeFromParent();
+      }
+    }
+
+    _bossActive = false;
+    _waveTimer = 0;
+    _advanceWave();
+    _showWaveBanner('HEAVY LASER!\nWAVE $_wave');
+  }
+
+  void applyRedRotateSweep(Vector2 center, double radius) {
+    for (final child in children.toList()) {
+      if (child is EnemyBullet &&
+          child.isMounted &&
+          child.position.distanceTo(center) <= radius) {
+        child.removeFromParent();
+      } else if (child is EnemyShip &&
+          child.isMounted &&
+          child.position.distanceTo(center) <= radius + child.size.x * 0.4) {
+        child.applyDirectDamage(1);
+      } else if (child is Asteroid &&
+          child.isMounted &&
+          child.position.distanceTo(center) <= radius + child.radius) {
+        child.hp -= 1;
+        if (child.hp <= 0) {
+          onAsteroidDestroyed(
+            child.position.clone(),
+            child.scoreValue,
+            child.radius,
+          );
+          child.removeFromParent();
+        }
+      }
+    }
+  }
+
+  /// Golden Rotate counters incoming boss/enemy projectiles ONLY (never damages bosses).
+  void applyGoldenRotateCounter(Vector2 center, double radius) {
+    for (final child in children.toList()) {
+      if (child is EnemyBullet &&
+          child.isMounted &&
+          child.position.distanceTo(center) <= radius) {
+        spawnExplosion(
+          child.position.clone(),
+          color: const Color(0xFFFFD700),
+          radius: 14,
+          particleCount: 6,
+        );
+        child.removeFromParent();
+      }
+    }
+  }
+
+  void onNukeDetonated(Vector2 pos, {required bool hitBoss}) {
+    triggerShake(intensity: 14, duration: 0.55);
+    HapticFeedback.heavyImpact();
+    add(NukeAnimationEffect(position: pos, viewportSize: size.clone()));
     add(
       FloatingScoreText(
-        position: pos - Vector2(0, 24),
+        position: pos - Vector2(0, 28),
         text: hitBoss ? '-50% NUKE!' : 'NUKE BLAST!',
         color: const Color(0xFFFFBE0B),
       ),
@@ -131,11 +227,11 @@ class SpaceArcadeGame extends FlameGame
       for (final child in children.toList()) {
         if (child is EnemyShip &&
             child.isMounted &&
-            child.position.distanceTo(pos) < 150) {
+            child.position.distanceTo(pos) < 160) {
           child.applyDirectDamage(10);
         } else if (child is Asteroid &&
             child.isMounted &&
-            child.position.distanceTo(pos) < 150) {
+            child.position.distanceTo(pos) < 160) {
           child.destroyFromCollision();
         }
       }
@@ -291,10 +387,15 @@ class SpaceArcadeGame extends FlameGame
     _enemiesDefeated = 0;
     _combo = 0;
     _overdriveCharge = 0.0;
+    _nukeCount = 0;
     _isNewHighScore = false;
     _bossActive = false;
     _initialCthulhuSpawned = false;
     _goldenShieldDroppedForWave = false;
+    _redRotateDroppedForWave = false;
+    _heavyLaserBlockIndex = -1;
+    _heavyLaserScheduledWave = null;
+    _bossDeck.clear();
     _activeTerrain = _selectedTerrain;
     _waveTimer = 0;
     _enemySpawnTimer = 0.6;
@@ -388,6 +489,10 @@ class SpaceArcadeGame extends FlameGame
       triggerNovaBlast();
       return KeyEventResult.handled;
     }
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.keyN) {
+      releaseNuke();
+      return KeyEventResult.handled;
+    }
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.escape) {
       if (phase == GamePhase.playing) {
@@ -436,6 +541,40 @@ class SpaceArcadeGame extends FlameGame
         return;
       }
 
+      // Drop Red Rotate once every 5th wave (Wave 5, 10, 15, 20...)
+      if (_wave % 5 == 0 && !_redRotateDroppedForWave && _waveTimer >= 3.5) {
+        _redRotateDroppedForWave = true;
+        add(
+          PowerUpPickup(
+            position: Vector2(size.x * 0.35, -24),
+            type: PowerUpType.redRotate,
+          ),
+        );
+      }
+
+      // Schedule Heavy Laser at most once per 10-wave block (random wave or skipped)
+      final currentBlock = (_wave - 1) ~/ 10;
+      if (currentBlock != _heavyLaserBlockIndex) {
+        _heavyLaserBlockIndex = currentBlock;
+        if (_rng.nextDouble() < 0.72) {
+          // Pick a non-wave-1 random wave inside this 10-wave block
+          final blockStart = currentBlock * 10 + 1;
+          final minWave = max(2, blockStart);
+          _heavyLaserScheduledWave = minWave + _rng.nextInt(10 - (minWave - blockStart));
+        } else {
+          _heavyLaserScheduledWave = null;
+        }
+      }
+      if (_heavyLaserScheduledWave == _wave && _waveTimer >= 6.0) {
+        _heavyLaserScheduledWave = null;
+        add(
+          PowerUpPickup(
+            position: Vector2(size.x * 0.65, -24),
+            type: PowerUpType.heavyLaser,
+          ),
+        );
+      }
+
       // Drop a Golden Shield opportunity on Waves 9, 19, 29, ...
       if (_wave % 10 == 9 &&
           !_goldenShieldDroppedForWave &&
@@ -476,6 +615,7 @@ class SpaceArcadeGame extends FlameGame
   void _advanceWave() {
     _wave++;
     _goldenShieldDroppedForWave = false;
+    _redRotateDroppedForWave = false;
     if (_wave > _bestWave) {
       _bestWave = _wave;
     }
@@ -491,20 +631,34 @@ class SpaceArcadeGame extends FlameGame
           wave: _wave,
         ),
       );
+      _dropGoldenRotateForBoss();
     } else if (_wave % 3 == 0) {
       _bossActive = true;
-      _showWaveBanner('BOSS WAVE $_wave');
+      final variant = _drawShuffledBoss();
+      _showWaveBanner('${variant.title}\nBOSS WAVE $_wave');
       add(
         EnemyShip(
           position: Vector2(size.x / 2, -70),
           type: EnemyType.boss,
           wave: _wave,
+          bossVariant: variant,
         ),
       );
+      _dropGoldenRotateForBoss();
     } else {
       _showWaveBanner('WAVE $_wave');
     }
     _emitHud();
+  }
+
+  void _dropGoldenRotateForBoss() {
+    if (size.x < 80) return;
+    add(
+      PowerUpPickup(
+        position: Vector2(size.x * 0.5, -28),
+        type: PowerUpType.goldenRotate,
+      ),
+    );
   }
 
   void _spawnEnemy() {
@@ -601,6 +755,9 @@ class SpaceArcadeGame extends FlameGame
 
     if (isBoss) {
       _bossActive = false;
+      if (_player.isMounted) {
+        _player.clearGoldenRotate();
+      }
       triggerShake(intensity: 12, duration: 0.45);
       HapticFeedback.heavyImpact();
       final terrains = SpaceTerrain.values;
@@ -730,6 +887,8 @@ class SpaceArcadeGame extends FlameGame
       goldenShieldMaxHp: _player.goldenShieldMaxHp,
       rapidFireRemaining: _player.rapidFireRemaining,
       tripleShotRemaining: _player.tripleShotRemaining,
+      redRotateRemaining: _player.redRotateRemaining,
+      hasGoldenRotate: _player.hasGoldenRotate,
     );
   }
 
@@ -765,6 +924,7 @@ class SpaceArcadeGame extends FlameGame
       enemiesDefeated: _enemiesDefeated,
       combo: _combo,
       overdriveCharge: _overdriveCharge,
+      nukeCount: _nukeCount,
       isNewHighScore: _isNewHighScore,
       selectedSkin: _selectedSkin,
       selectedTerrain: _activeTerrain,
@@ -773,6 +933,8 @@ class SpaceArcadeGame extends FlameGame
       goldenShieldMaxHp: _player.isMounted ? _player.goldenShieldMaxHp : 0,
       rapidFireRemaining: _player.isMounted ? _player.rapidFireRemaining : 0,
       tripleShotRemaining: _player.isMounted ? _player.tripleShotRemaining : 0,
+      redRotateRemaining: _player.isMounted ? _player.redRotateRemaining : 0,
+      hasGoldenRotate: _player.isMounted && _player.hasGoldenRotate,
       clearBoss: clearBoss,
       clearWaveBanner: clearWaveBanner,
     );

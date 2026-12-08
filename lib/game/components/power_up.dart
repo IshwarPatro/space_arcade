@@ -80,6 +80,9 @@ class PowerUpPickup extends PositionComponent
       PowerUpType.shield => 'S',
       PowerUpType.goldenShield => 'GS',
       PowerUpType.nuke => 'NK',
+      PowerUpType.heavyLaser => 'HL',
+      PowerUpType.redRotate => 'RR',
+      PowerUpType.goldenRotate => 'GR',
       PowerUpType.repair => '+',
     };
 
