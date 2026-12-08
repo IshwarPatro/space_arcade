@@ -136,6 +136,14 @@ class StartMenuOverlay extends StatelessWidget {
                                     color: skin.accentColor,
                                   ),
                                 ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  skin.weaponStyle,
+                                  style: arcadeTextStyle(
+                                    fontSize: 7,
+                                    color: Colors.white60,
+                                  ),
+                                ),
                               ],
                             ),
                             ArcadeIconButton(
@@ -177,7 +185,7 @@ class StartMenuOverlay extends StatelessWidget {
                             Column(
                               children: [
                                 Text(
-                                  'SECTOR',
+                                  terrain.system.label,
                                   style: arcadeTextStyle(
                                     fontSize: 7,
                                     color: Colors.white54,

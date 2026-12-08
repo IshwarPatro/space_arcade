@@ -71,7 +71,7 @@ class PixelSprites {
     'O': Color(0xFF64748B),
   };
 
-  // Skin 2: 13x14 Crimson Viper (sleek swept-wing interceptor)
+  // Skin 2: 13x14 Crimson Viper (twin rapid interceptor)
   static const List<String> crimsonViper = [
     '......Y......',
     '.....RYR.....',
@@ -97,7 +97,7 @@ class PixelSprites {
     'O': Color(0xFF64748B),
   };
 
-  // Skin 3: 13x14 Neon Phantom (twin-prong stealth fighter)
+  // Skin 3: 13x14 Neon Phantom (spread plasma twin-prong)
   static const List<String> neonPhantom = [
     '...C.....C...',
     '...P.....P...',
@@ -122,7 +122,7 @@ class PixelSprites {
     'O': Color(0xFF475569),
   };
 
-  // Skin 4: 13x14 Gold Maharaja (royal gold & emerald cruiser)
+  // Skin 4: 13x14 Gold Maharaja (heavy 2x rail cruiser)
   static const List<String> goldMaharaja = [
     '......G......',
     '....G.G.G....',
@@ -149,12 +149,39 @@ class PixelSprites {
     'O': Color(0xFF64748B),
   };
 
+  // Skin 5: 13x14 Cyber Hornet (homing seeker wasp)
+  static const List<String> cyberHornet = [
+    '......E......',
+    '.....EEE.....',
+    '....EKKKE....',
+    '...EKECEKE...',
+    '..EECCCCCEE..',
+    '.EEEKCCCKKEE.',
+    'GEEKKEEEKKEEG',
+    'GEE.KKKKK.EEG',
+    'GE..EEEEE..EG',
+    '....EKKKE....',
+    '....EEEEE....',
+    '.....E.E.....',
+    '.....O.O.....',
+    '.............',
+  ];
+
+  static const Map<String, Color> cyberHornetPalette = {
+    'E': Color(0xFF39FF14),
+    'K': Color(0xFF1E293B),
+    'C': Color(0xFF00F5D4),
+    'G': Color(0xFFFFBE0B),
+    'O': Color(0xFF64748B),
+  };
+
   static List<String> rowsForSkin(ShipSkin skin) {
     return switch (skin) {
       ShipSkin.vanguard => playerShip,
       ShipSkin.crimsonViper => crimsonViper,
       ShipSkin.neonPhantom => neonPhantom,
       ShipSkin.goldMaharaja => goldMaharaja,
+      ShipSkin.cyberHornet => cyberHornet,
     };
   }
 
@@ -164,6 +191,7 @@ class PixelSprites {
       ShipSkin.crimsonViper => crimsonViperPalette,
       ShipSkin.neonPhantom => neonPhantomPalette,
       ShipSkin.goldMaharaja => goldMaharajaPalette,
+      ShipSkin.cyberHornet => cyberHornetPalette,
     };
   }
 
@@ -276,7 +304,62 @@ class PixelSprites {
     '.R.....R.',
   ];
 
-  // 23x14 Dreadnought Boss (fallback if no custom boss sheet)
+  // 11x10 Void Jellyfish bio-monster (2 pulsing tentacle frames)
+  static const List<String> jellyfishA = [
+    '...CCCCC...',
+    '.CCPPPPPCC.',
+    'CPPPWWWPPPC',
+    'CPWPPWPPWPC',
+    'CPPPPPPPPPC',
+    '.CCCCCCCCC.',
+    '.C..C.C..C.',
+    'C...C.C...C',
+    '.C.C...C.C.',
+    '..C.....C..',
+  ];
+
+  static const List<String> jellyfishB = [
+    '...CCCCC...',
+    '.CCPPPPPCC.',
+    'CPPPWWWPPPC',
+    'CPWPPWPPWPC',
+    'CPPPPPPPPPC',
+    '.CCCCCCCCC.',
+    '..C.C.C.C..',
+    '.C..C.C..C.',
+    'C..C...C..C',
+    '.C.......C.',
+  ];
+
+  // 13x9 Plasma Mine Bomber warship
+  static const List<String> plasmaBomber = [
+    '.BBBBBBBBBBB.',
+    'BDDDDDDDDDDDB',
+    'BDDDYYYYYDDDB',
+    'BDDYYRRRYYDDB',
+    'BDDDYYYYYDDDB',
+    'BBBBBBBBBBBBB',
+    '.BB..BBB..BB.',
+    '.RR..RRR..RR.',
+    '......Y......',
+  ];
+
+  // 13x11 Shielded Sentinel elite ship
+  static const List<String> shieldSentinel = [
+    '...GGGGGGG...',
+    '.GGDDDDDDDGG.',
+    'GGDDCCCCCdDGG',
+    'GDDCCWWWCCDDG',
+    'GDDCCCCCCCdDG',
+    'GGDDDDDDDDDGG',
+    '.GGGGGGGGGGG.',
+    '..G..GGG..G..',
+    '.CC..GGG..CC.',
+    '..C...G...C..',
+    '......C......',
+  ];
+
+  // 23x14 Dreadnought Boss
   static const List<String> boss = [
     '....MMMMMMMMMMMMMMM....',
     '..MMDDDDDDDDDDDDDDDMM..',

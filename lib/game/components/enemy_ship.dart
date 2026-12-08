@@ -24,6 +24,7 @@ class EnemyShip extends PositionComponent
     hp = maxHp;
     scoreValue = _scoreForType(type, wave);
     _baseX = position.x;
+    _sentinelShield = type == EnemyType.sentinel ? 2 : 0;
   }
 
   final EnemyType type;
@@ -32,6 +33,7 @@ class EnemyShip extends PositionComponent
   late int hp;
   late final int scoreValue;
 
+  int _sentinelShield = 0;
   double _baseX = 0;
   double _time = 0;
   double _fireTimer = 1.0;
@@ -45,6 +47,9 @@ class EnemyShip extends PositionComponent
       EnemyType.heavy => Vector2(56, 44),
       EnemyType.sniper => Vector2(44, 40),
       EnemyType.kamikaze => Vector2(36, 36),
+      EnemyType.jellyfish => Vector2(46, 42),
+      EnemyType.bomber => Vector2(54, 40),
+      EnemyType.sentinel => Vector2(54, 46),
       EnemyType.boss => Vector2(144, 92),
     };
   }
@@ -57,6 +62,9 @@ class EnemyShip extends PositionComponent
       EnemyType.heavy => 5 + scale * 2,
       EnemyType.sniper => 2 + scale,
       EnemyType.kamikaze => 1 + (wave >= 4 ? 1 : 0),
+      EnemyType.jellyfish => 3 + scale,
+      EnemyType.bomber => 4 + scale * 2,
+      EnemyType.sentinel => 4 + scale * 2,
       EnemyType.boss => 42 + wave * 12,
     };
   }
@@ -68,6 +76,9 @@ class EnemyShip extends PositionComponent
       EnemyType.heavy => 300,
       EnemyType.sniper => 225,
       EnemyType.kamikaze => 150,
+      EnemyType.jellyfish => 250,
+      EnemyType.bomber => 275,
+      EnemyType.sentinel => 350,
       EnemyType.boss => 1500 + wave * 250,
     };
   }
@@ -79,6 +90,9 @@ class EnemyShip extends PositionComponent
       EnemyType.heavy => const Color(0xFFFF9F1C),
       EnemyType.sniper => const Color(0xFF39FF14),
       EnemyType.kamikaze => const Color(0xFFFF6B00),
+      EnemyType.jellyfish => const Color(0xFF00F5D4),
+      EnemyType.bomber => const Color(0xFF38BDF8),
+      EnemyType.sentinel => const Color(0xFFFFBE0B),
       EnemyType.boss => const Color(0xFFFF006E),
     };
   }
@@ -94,11 +108,29 @@ class EnemyShip extends PositionComponent
       EnemyType.striker => 1.2,
       EnemyType.sniper => 1.0,
       EnemyType.heavy => 1.4,
+      EnemyType.jellyfish => 1.5,
+      EnemyType.bomber => 1.6,
+      EnemyType.sentinel => 1.3,
       EnemyType.boss => 1.1,
     };
 
     if (type == EnemyType.boss) {
       game.updateBossHealth(1.0, 'DREADNOUGHT MK-${(wave / 3).ceil()}');
+    }
+  }
+
+  void applyNovaDamage(int amount) {
+    if (type == EnemyType.boss) {
+      hp = max(1, hp - amount);
+      _hitFlash = 0.14;
+      game.updateBossHealth((hp / maxHp).clamp(0.0, 1.0));
+      return;
+    }
+    hp -= amount;
+    _hitFlash = 0.14;
+    if (hp <= 0) {
+      game.onEnemyDestroyed(this);
+      removeFromParent();
     }
   }
 
@@ -144,6 +176,24 @@ class EnemyShip extends PositionComponent
         position.x = (position.x + dx * 1.45 * dt)
             .clamp(size.x / 2, game.size.x - size.x / 2);
         position.y += 235 * speedBoost * dt;
+
+      case EnemyType.jellyfish:
+        // Pulsing organic drift
+        position.y += (82 + sin(_time * 4.5) * 36) * speedBoost * dt;
+        position.x = (_baseX + cos(_time * 2.2) * 52)
+            .clamp(size.x / 2, game.size.x - size.x / 2);
+
+      case EnemyType.bomber:
+        // Cruises diagonally across mid-space dropping plasma mines
+        position.y += 88 * speedBoost * dt;
+        position.x = (_baseX + sin(_time * 1.8) * 95)
+            .clamp(size.x / 2, game.size.x - size.x / 2);
+
+      case EnemyType.sentinel:
+        // Steady heavy march with lateral strafe
+        position.y += 72 * speedBoost * dt;
+        position.x = (_baseX + sin(_time * 2.6) * 44)
+            .clamp(size.x / 2, game.size.x - size.x / 2);
 
       case EnemyType.boss:
         _updateBoss(dt);
@@ -229,6 +279,46 @@ class EnemyShip extends PositionComponent
           );
         }
 
+      case EnemyType.jellyfish:
+        // 4-way diagonal bio-plasma cross
+        _fireTimer = 2.0;
+        const speed = 210.0;
+        for (final angle in [pi * 0.25, pi * 0.75, pi * 1.25, pi * 1.75]) {
+          game.add(
+            EnemyBullet(
+              position: position.clone(),
+              velocity: Vector2(cos(angle) * speed, sin(angle) * speed),
+              color: accentColor,
+            ),
+          );
+        }
+
+      case EnemyType.bomber:
+        // Drops slow-drifting proximity plasma mines
+        _fireTimer = 1.9;
+        game.add(
+          EnemyBullet(
+            position: position + Vector2(0, size.y * 0.45),
+            velocity: Vector2(0, 58),
+            color: const Color(0xFFFF2A6D),
+            isMine: true,
+            lifeSeconds: 5.5,
+          ),
+        );
+
+      case EnemyType.sentinel:
+        // Twin straight golden laser burst
+        _fireTimer = 1.5;
+        for (final dx in [-16.0, 16.0]) {
+          game.add(
+            EnemyBullet(
+              position: position + Vector2(dx, size.y * 0.45),
+              velocity: Vector2(0, 295),
+              color: accentColor,
+            ),
+          );
+        }
+
       case EnemyType.boss:
         // Single clean attack pattern: sweeping fan spread
         final enraged = hp < maxHp * 0.5;
@@ -257,9 +347,14 @@ class EnemyShip extends PositionComponent
     super.onCollisionStart(intersectionPoints, other);
     if (other is PlayerBullet) {
       other.removeFromParent();
-      hp -= other.damage;
       _hitFlash = 0.07;
 
+      if (_sentinelShield > 0) {
+        _sentinelShield = max(0, _sentinelShield - other.damage);
+        return;
+      }
+
+      hp -= other.damage;
       if (type == EnemyType.boss) {
         game.updateBossHealth((hp / maxHp).clamp(0.0, 1.0));
       }
@@ -362,6 +457,63 @@ class EnemyShip extends PositionComponent
           center: center,
           overrideColor: flash,
         );
+
+      case EnemyType.jellyfish:
+        final frame = (_time * 5).floor().isEven
+            ? PixelSprites.jellyfishA
+            : PixelSprites.jellyfishB;
+        drawPixelSprite(
+          canvas,
+          rows: frame,
+          palette: const {
+            'C': Color(0xFF00F5D4),
+            'P': Color(0xFFFF006E),
+            'W': Color(0xFFFFFFFF),
+          },
+          pixelSize: 4,
+          center: center,
+          overrideColor: flash,
+        );
+
+      case EnemyType.bomber:
+        drawPixelSprite(
+          canvas,
+          rows: PixelSprites.plasmaBomber,
+          palette: const {
+            'B': Color(0xFF38BDF8),
+            'D': Color(0xFF0F172A),
+            'Y': Color(0xFFFFBE0B),
+            'R': Color(0xFFFF2A6D),
+          },
+          pixelSize: 4,
+          center: center,
+          overrideColor: flash,
+        );
+
+      case EnemyType.sentinel:
+        drawPixelSprite(
+          canvas,
+          rows: PixelSprites.shieldSentinel,
+          palette: const {
+            'G': Color(0xFFFFBE0B),
+            'D': Color(0xFF1E293B),
+            'C': Color(0xFF00F5D4),
+            'd': Color(0xFF00F5D4),
+            'W': Color(0xFFFFFFFF),
+          },
+          pixelSize: 4,
+          center: center,
+          overrideColor: flash,
+        );
+        // Front energy barrier while sentinel shield is active
+        if (_sentinelShield > 0) {
+          canvas.drawRect(
+            Rect.fromLTWH(2, size.y - 3, size.x - 4, 4),
+            Paint()
+              ..color = const Color(0xFF00F5D4)
+              ..isAntiAlias = false,
+          );
+        }
 
       case EnemyType.boss:
         final enraged = hp < maxHp * 0.5;

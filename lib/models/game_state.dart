@@ -13,6 +13,9 @@ enum EnemyType {
   heavy,
   sniper,
   kamikaze,
+  jellyfish,
+  bomber,
+  sentinel,
   boss,
 }
 
@@ -21,6 +24,7 @@ enum ShipSkin {
   crimsonViper,
   neonPhantom,
   goldMaharaja,
+  cyberHornet,
 }
 
 extension ShipSkinMeta on ShipSkin {
@@ -34,6 +38,23 @@ extension ShipSkinMeta on ShipSkin {
         return 'NEON PHANTOM';
       case ShipSkin.goldMaharaja:
         return 'GOLD MAHARAJA';
+      case ShipSkin.cyberHornet:
+        return 'CYBER HORNET';
+    }
+  }
+
+  String get weaponStyle {
+    switch (this) {
+      case ShipSkin.vanguard:
+        return 'PULSE LASER';
+      case ShipSkin.crimsonViper:
+        return 'TWIN RAPID';
+      case ShipSkin.neonPhantom:
+        return 'SPREAD FAN';
+      case ShipSkin.goldMaharaja:
+        return 'HEAVY RAIL 2X';
+      case ShipSkin.cyberHornet:
+        return 'HOMING SEEKERS';
     }
   }
 
@@ -47,15 +68,38 @@ extension ShipSkinMeta on ShipSkin {
         return const Color(0xFFC77DFF);
       case ShipSkin.goldMaharaja:
         return const Color(0xFFFFBE0B);
+      case ShipSkin.cyberHornet:
+        return const Color(0xFF39FF14);
+    }
+  }
+}
+
+enum StarSystem {
+  solarFrontier,
+  infernoRift,
+  quantumCore,
+}
+
+extension StarSystemMeta on StarSystem {
+  String get label {
+    switch (this) {
+      case StarSystem.solarFrontier:
+        return 'SOLAR FRONTIER';
+      case StarSystem.infernoRift:
+        return 'INFERNO RIFT';
+      case StarSystem.quantumCore:
+        return 'QUANTUM CORE';
     }
   }
 }
 
 enum SpaceTerrain {
   deepNebula,
+  asteroidBelt,
   crimsonInferno,
+  solarCorona,
   cyberMatrix,
-  goldenGalaxy,
+  voidSingularity,
 }
 
 extension SpaceTerrainMeta on SpaceTerrain {
@@ -63,12 +107,30 @@ extension SpaceTerrainMeta on SpaceTerrain {
     switch (this) {
       case SpaceTerrain.deepNebula:
         return 'DEEP NEBULA';
+      case SpaceTerrain.asteroidBelt:
+        return 'ASTEROID BELT';
       case SpaceTerrain.crimsonInferno:
         return 'CRIMSON INFERNO';
+      case SpaceTerrain.solarCorona:
+        return 'SOLAR CORONA';
       case SpaceTerrain.cyberMatrix:
         return 'CYBER MATRIX';
-      case SpaceTerrain.goldenGalaxy:
-        return 'GOLDEN GALAXY';
+      case SpaceTerrain.voidSingularity:
+        return 'VOID SINGULARITY';
+    }
+  }
+
+  StarSystem get system {
+    switch (this) {
+      case SpaceTerrain.deepNebula:
+      case SpaceTerrain.asteroidBelt:
+        return StarSystem.solarFrontier;
+      case SpaceTerrain.crimsonInferno:
+      case SpaceTerrain.solarCorona:
+        return StarSystem.infernoRift;
+      case SpaceTerrain.cyberMatrix:
+      case SpaceTerrain.voidSingularity:
+        return StarSystem.quantumCore;
     }
   }
 
@@ -76,12 +138,16 @@ extension SpaceTerrainMeta on SpaceTerrain {
     switch (this) {
       case SpaceTerrain.deepNebula:
         return const Color(0xFF38BDF8);
+      case SpaceTerrain.asteroidBelt:
+        return const Color(0xFF94A3B8);
       case SpaceTerrain.crimsonInferno:
         return const Color(0xFFFF4D6D);
+      case SpaceTerrain.solarCorona:
+        return const Color(0xFFFF9F1C);
       case SpaceTerrain.cyberMatrix:
         return const Color(0xFF39FF14);
-      case SpaceTerrain.goldenGalaxy:
-        return const Color(0xFFFFBE0B);
+      case SpaceTerrain.voidSingularity:
+        return const Color(0xFFC77DFF);
     }
   }
 }
@@ -144,6 +210,7 @@ class HudSnapshot {
     this.maxLives = 5,
     this.enemiesDefeated = 0,
     this.combo = 0,
+    this.overdriveCharge = 0.0,
     this.isNewHighScore = false,
     this.hasShield = false,
     this.rapidFireRemaining = 0,
@@ -163,6 +230,7 @@ class HudSnapshot {
   final int maxLives;
   final int enemiesDefeated;
   final int combo;
+  final double overdriveCharge;
   final bool isNewHighScore;
   final bool hasShield;
   final double rapidFireRemaining;
@@ -173,6 +241,8 @@ class HudSnapshot {
   final String? bossName;
   final String? waveBannerText;
 
+  bool get overdriveReady => overdriveCharge >= 1.0;
+
   HudSnapshot copyWith({
     int? score,
     int? highScore,
@@ -182,6 +252,7 @@ class HudSnapshot {
     int? maxLives,
     int? enemiesDefeated,
     int? combo,
+    double? overdriveCharge,
     bool? isNewHighScore,
     bool? hasShield,
     double? rapidFireRemaining,
@@ -203,6 +274,7 @@ class HudSnapshot {
       maxLives: maxLives ?? this.maxLives,
       enemiesDefeated: enemiesDefeated ?? this.enemiesDefeated,
       combo: combo ?? this.combo,
+      overdriveCharge: overdriveCharge ?? this.overdriveCharge,
       isNewHighScore: isNewHighScore ?? this.isNewHighScore,
       hasShield: hasShield ?? this.hasShield,
       rapidFireRemaining: rapidFireRemaining ?? this.rapidFireRemaining,

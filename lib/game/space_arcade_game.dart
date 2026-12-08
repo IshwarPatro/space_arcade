@@ -50,6 +50,7 @@ class SpaceArcadeGame extends FlameGame
   int _lives = 3;
   int _enemiesDefeated = 0;
   int _combo = 0;
+  double _overdriveCharge = 0.0;
   bool _isNewHighScore = false;
   ShipSkin _selectedSkin = ShipSkin.vanguard;
   SpaceTerrain _selectedTerrain = SpaceTerrain.deepNebula;
@@ -64,6 +65,50 @@ class SpaceArcadeGame extends FlameGame
 
   Vector2 get playerPosition =>
       _player.isMounted ? _player.position : Vector2(size.x / 2, size.y - 110);
+
+  Vector2? findNearestEnemyPosition(Vector2 from) {
+    Vector2? nearest;
+    var bestDist2 = double.infinity;
+    for (final child in children) {
+      if (child is EnemyShip && child.isMounted && child.position.y > -10) {
+        final d2 = child.position.distanceToSquared(from);
+        if (d2 < bestDist2) {
+          bestDist2 = d2;
+          nearest = child.position;
+        }
+      }
+    }
+    return nearest;
+  }
+
+  void triggerNovaBlast() {
+    if (phase != GamePhase.playing || _overdriveCharge < 1.0) return;
+    _overdriveCharge = 0.0;
+    triggerShake(intensity: 11, duration: 0.4);
+    HapticFeedback.heavyImpact();
+
+    final origin = playerPosition.clone();
+    spawnExplosion(
+      origin,
+      color: _selectedSkin.accentColor,
+      radius: 160,
+      particleCount: 44,
+    );
+
+    // Clear all enemy bullets & blast every enemy/asteroid on screen
+    for (final child in children.toList()) {
+      if (child is EnemyBullet) {
+        child.removeFromParent();
+      } else if (child is Asteroid) {
+        child.destroyFromCollision();
+      } else if (child is EnemyShip) {
+        child.applyNovaDamage(12);
+      }
+    }
+
+    _showWaveBanner('NOVA BLAST!');
+    _emitHud();
+  }
 
   Vector2 get keyboardMovementVector {
     var dx = 0.0;
@@ -131,6 +176,7 @@ class SpaceArcadeGame extends FlameGame
     _lives = 3;
     _enemiesDefeated = 0;
     _combo = 0;
+    _overdriveCharge = 0.0;
     _isNewHighScore = false;
     _bossActive = false;
     _activeTerrain = _selectedTerrain;
@@ -221,6 +267,11 @@ class SpaceArcadeGame extends FlameGame
       ..addAll(keysPressed);
 
     if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.space) {
+      triggerNovaBlast();
+      return KeyEventResult.handled;
+    }
+    if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.escape) {
       if (phase == GamePhase.playing) {
         pauseGame();
@@ -266,7 +317,9 @@ class SpaceArcadeGame extends FlameGame
       _asteroidSpawnTimer -= dt;
       if (_asteroidSpawnTimer <= 0) {
         _spawnAsteroid();
-        _asteroidSpawnTimer = max(1.1, 2.5 - _wave * 0.1) *
+        final beltFactor =
+            _activeTerrain == SpaceTerrain.asteroidBelt ? 0.55 : 1.0;
+        _asteroidSpawnTimer = max(0.85, (2.5 - _wave * 0.1) * beltFactor) *
             (0.8 + _rng.nextDouble() * 0.5);
       }
     }
@@ -298,13 +351,19 @@ class SpaceArcadeGame extends FlameGame
     if (size.x < 80) return;
     final roll = _rng.nextDouble();
     final EnemyType type;
-    if (_wave >= 2 && roll < 0.16) {
+    if (_wave >= 3 && roll < 0.12) {
+      type = EnemyType.sentinel;
+    } else if (_wave >= 2 && roll < 0.24) {
+      type = EnemyType.bomber;
+    } else if (_wave >= 2 && roll < 0.36) {
+      type = EnemyType.jellyfish;
+    } else if (_wave >= 2 && roll < 0.48) {
       type = EnemyType.heavy;
-    } else if (_wave >= 2 && roll < 0.34) {
+    } else if (roll < 0.62) {
       type = EnemyType.sniper;
-    } else if (roll < 0.52) {
+    } else if (roll < 0.74) {
       type = EnemyType.kamikaze;
-    } else if (roll < 0.76) {
+    } else if (roll < 0.88) {
       type = EnemyType.striker;
     } else {
       type = EnemyType.scout;
@@ -349,6 +408,7 @@ class SpaceArcadeGame extends FlameGame
   void onEnemyDestroyed(EnemyShip enemy) {
     _enemiesDefeated++;
     _combo++;
+    _overdriveCharge = min(1.0, _overdriveCharge + 0.08);
     final comboMultiplier = 1.0 + min(_combo, 10) * 0.05;
     final points = (enemy.scoreValue * comboMultiplier).round();
     _addScore(points);
@@ -374,7 +434,9 @@ class SpaceArcadeGame extends FlameGame
       HapticFeedback.heavyImpact();
       final terrains = SpaceTerrain.values;
       _activeTerrain = terrains[(_activeTerrain.index + 1) % terrains.length];
-      _showWaveBanner(_activeTerrain.label);
+      _showWaveBanner(
+        '${_activeTerrain.system.label}\n${_activeTerrain.label}',
+      );
       _maybeDropPowerUp(enemy.position.clone(), chance: 1.0);
       _emitHud(clearBoss: true);
     } else {
@@ -390,6 +452,7 @@ class SpaceArcadeGame extends FlameGame
 
   void onAsteroidDestroyed(Vector2 pos, int points, double radius) {
     _addScore(points);
+    _overdriveCharge = min(1.0, _overdriveCharge + 0.04);
     spawnExplosion(
       pos,
       color: const Color(0xFF94A3B8),
@@ -528,6 +591,7 @@ class SpaceArcadeGame extends FlameGame
       maxLives: _maxLives,
       enemiesDefeated: _enemiesDefeated,
       combo: _combo,
+      overdriveCharge: _overdriveCharge,
       isNewHighScore: _isNewHighScore,
       selectedSkin: _selectedSkin,
       selectedTerrain: _activeTerrain,

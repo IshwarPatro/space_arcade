@@ -127,7 +127,14 @@ class PlayerShip extends PositionComponent
     _fireCooldown -= dt;
     if (_fireCooldown <= 0) {
       _fire();
-      _fireCooldown = _rapidFireTimer > 0 ? 0.105 : 0.21;
+      final baseInterval = switch (game.selectedSkin) {
+        ShipSkin.vanguard => 0.20,
+        ShipSkin.crimsonViper => 0.155,
+        ShipSkin.neonPhantom => 0.23,
+        ShipSkin.goldMaharaja => 0.28,
+        ShipSkin.cyberHornet => 0.26,
+      };
+      _fireCooldown = _rapidFireTimer > 0 ? baseInterval * 0.55 : baseInterval;
     }
   }
 
@@ -137,24 +144,95 @@ class PlayerShip extends PositionComponent
         ? const Color(0xFFFFBE0B)
         : game.selectedSkin.accentColor;
 
-    if (_tripleShotTimer > 0) {
-      const speed = 660.0;
-      for (final spreadAngle in [-0.20, 0.0, 0.20]) {
-        final vx = sin(spreadAngle) * speed;
-        final vy = -cos(spreadAngle) * speed;
-        game.add(
-          PlayerBullet(
-            position: nose + Vector2(spreadAngle * 28, 0),
-            velocity: Vector2(vx, vy),
-            color: bulletColor,
-          ),
-        );
-      }
-    } else {
+    switch (game.selectedSkin) {
+      case ShipSkin.vanguard:
+        if (_tripleShotTimer > 0) {
+          _spawnSpread(nose, [-0.20, 0.0, 0.20], 660, bulletColor);
+        } else {
+          game.add(PlayerBullet(position: nose, color: bulletColor));
+        }
+
+      case ShipSkin.crimsonViper:
+        // Twin rapid wingtip cannons
+        if (_tripleShotTimer > 0) {
+          _spawnSpread(nose, [-0.24, -0.08, 0.08, 0.24], 680, bulletColor);
+        } else {
+          for (final dx in [-14.0, 14.0]) {
+            game.add(
+              PlayerBullet(
+                position: nose + Vector2(dx, 8),
+                velocity: Vector2(0, -690),
+                color: bulletColor,
+              ),
+            );
+          }
+        }
+
+      case ShipSkin.neonPhantom:
+        // Spread plasma fan
+        final angles = _tripleShotTimer > 0
+            ? [-0.34, -0.17, 0.0, 0.17, 0.34]
+            : [-0.16, 0.0, 0.16];
+        _spawnSpread(nose, angles, 640, bulletColor);
+
+      case ShipSkin.goldMaharaja:
+        // Heavy 2x damage rail cannon
+        if (_tripleShotTimer > 0) {
+          for (final spreadAngle in [-0.18, 0.0, 0.18]) {
+            game.add(
+              PlayerBullet(
+                position: nose + Vector2(spreadAngle * 30, 0),
+                velocity: Vector2(
+                  sin(spreadAngle) * 620,
+                  -cos(spreadAngle) * 620,
+                ),
+                damage: 2,
+                color: bulletColor,
+                size: Vector2(9, 20),
+              ),
+            );
+          }
+        } else {
+          game.add(
+            PlayerBullet(
+              position: nose,
+              velocity: Vector2(0, -640),
+              damage: 2,
+              color: bulletColor,
+              size: Vector2(10, 22),
+            ),
+          );
+        }
+
+      case ShipSkin.cyberHornet:
+        // Homing micro-missiles
+        final offsets = _tripleShotTimer > 0 ? [-16.0, 0.0, 16.0] : [-12.0, 12.0];
+        for (final dx in offsets) {
+          game.add(
+            PlayerBullet(
+              position: nose + Vector2(dx, 6),
+              velocity: Vector2(dx * 5, -520),
+              color: bulletColor,
+              homing: true,
+              size: Vector2(7, 15),
+            ),
+          );
+        }
+    }
+  }
+
+  void _spawnSpread(
+    Vector2 origin,
+    List<double> angles,
+    double speed,
+    Color color,
+  ) {
+    for (final spreadAngle in angles) {
       game.add(
         PlayerBullet(
-          position: nose,
-          color: bulletColor,
+          position: origin + Vector2(spreadAngle * 28, 0),
+          velocity: Vector2(sin(spreadAngle) * speed, -cos(spreadAngle) * speed),
+          color: color,
         ),
       );
     }

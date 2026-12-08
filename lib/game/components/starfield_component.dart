@@ -36,6 +36,7 @@ class StarfieldComponent extends Component
   final Random _rng = Random();
   final List<_PixelStar> _stars = [];
   double _gridOffset = 0;
+  double _warpPulse = 0;
 
   static const Map<SpaceTerrain, List<Color>> _terrainStarColors = {
     SpaceTerrain.deepNebula: [
@@ -45,12 +46,26 @@ class StarfieldComponent extends Component
       Color(0xFFC77DFF),
       Color(0xFF38BDF8),
     ],
+    SpaceTerrain.asteroidBelt: [
+      Color(0xFFE2E8F0),
+      Color(0xFF94A3B8),
+      Color(0xFFFFBE0B),
+      Color(0xFFCBD5E1),
+      Color(0xFFF59E0B),
+    ],
     SpaceTerrain.crimsonInferno: [
       Color(0xFFFFF1F2),
       Color(0xFFFF2A6D),
       Color(0xFFFF6B00),
       Color(0xFFFFBE0B),
       Color(0xFFFB7185),
+    ],
+    SpaceTerrain.solarCorona: [
+      Color(0xFFFFFBEB),
+      Color(0xFFFFBE0B),
+      Color(0xFFFF9F1C),
+      Color(0xFFFF6B00),
+      Color(0xFFFDE047),
     ],
     SpaceTerrain.cyberMatrix: [
       Color(0xFF39FF14),
@@ -59,12 +74,12 @@ class StarfieldComponent extends Component
       Color(0xFFFFFFFF),
       Color(0xFF22D3EE),
     ],
-    SpaceTerrain.goldenGalaxy: [
-      Color(0xFFFFBE0B),
-      Color(0xFFFFF3B0),
+    SpaceTerrain.voidSingularity: [
       Color(0xFFC77DFF),
+      Color(0xFF00F5D4),
+      Color(0xFFE9D5FF),
+      Color(0xFFFF006E),
       Color(0xFFFFFFFF),
-      Color(0xFFF59E0B),
     ],
   };
 
@@ -128,6 +143,7 @@ class StarfieldComponent extends Component
     if (w <= 0 || h <= 0) return;
 
     _gridOffset = (_gridOffset + dt * 52) % 44;
+    _warpPulse = (_warpPulse + dt * 65) % 240;
 
     for (final star in _stars) {
       star.y += star.speed * dt;
@@ -147,7 +163,6 @@ class StarfieldComponent extends Component
 
     final terrain = game.activeTerrain;
 
-    // Terrain-specific background & atmosphere
     switch (terrain) {
       case SpaceTerrain.deepNebula:
         canvas.drawRect(
@@ -163,6 +178,23 @@ class StarfieldComponent extends Component
           Paint()..color = const Color(0xFF080C22),
         );
 
+      case SpaceTerrain.asteroidBelt:
+        canvas.drawRect(
+          Rect.fromLTWH(0, 0, w, h),
+          Paint()..color = const Color(0xFF0C0F18),
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(0, h * 0.25, w, h * 0.30),
+          Paint()..color = const Color(0xFF181C2B),
+        );
+        // Rocky dust stripes
+        final dustPaint = Paint()
+          ..color = const Color(0x1894A3B8)
+          ..isAntiAlias = false;
+        for (double y = _gridOffset * 2; y < h; y += 88) {
+          canvas.drawRect(Rect.fromLTWH(0, y, w, 6), dustPaint);
+        }
+
       case SpaceTerrain.crimsonInferno:
         canvas.drawRect(
           Rect.fromLTWH(0, 0, w, h),
@@ -176,7 +208,6 @@ class StarfieldComponent extends Component
           Rect.fromLTWH(0, h * 0.58, w, h * 0.26),
           Paint()..color = const Color(0xFF1E090D),
         );
-        // Scrolling lava-ember horizontal scan bands
         final emberPaint = Paint()
           ..color = const Color(0x22FF4D6D)
           ..isAntiAlias = false;
@@ -184,12 +215,28 @@ class StarfieldComponent extends Component
           canvas.drawRect(Rect.fromLTWH(0, y, w, 3), emberPaint);
         }
 
+      case SpaceTerrain.solarCorona:
+        canvas.drawRect(
+          Rect.fromLTWH(0, 0, w, h),
+          Paint()..color = const Color(0xFF180C04),
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(0, 0, w, h * 0.28),
+          Paint()..color = const Color(0xFF2A1406),
+        );
+        // Vertical solar flare streaks
+        final flarePaint = Paint()
+          ..color = const Color(0x16FFBE0B)
+          ..isAntiAlias = false;
+        for (double x = 22; x < w; x += 64) {
+          canvas.drawRect(Rect.fromLTWH(x, 0, 8, h), flarePaint);
+        }
+
       case SpaceTerrain.cyberMatrix:
         canvas.drawRect(
           Rect.fromLTWH(0, 0, w, h),
           Paint()..color = const Color(0xFF021114),
         );
-        // Retro synthwave scrolling pixel grid
         final gridPaint = Paint()
           ..color = const Color(0x1E39FF14)
           ..isAntiAlias = false;
@@ -200,22 +247,27 @@ class StarfieldComponent extends Component
           canvas.drawRect(Rect.fromLTWH(0, y, w, 1.5), gridPaint);
         }
 
-      case SpaceTerrain.goldenGalaxy:
+      case SpaceTerrain.voidSingularity:
         canvas.drawRect(
           Rect.fromLTWH(0, 0, w, h),
-          Paint()..color = const Color(0xFF0D0620),
+          Paint()..color = const Color(0xFF0A041A),
         );
-        canvas.drawRect(
-          Rect.fromLTWH(0, h * 0.2, w, h * 0.24),
-          Paint()..color = const Color(0xFF1A0D38),
-        );
-        canvas.drawRect(
-          Rect.fromLTWH(0, h * 0.64, w, h * 0.2),
-          Paint()..color = const Color(0xFF21132E),
-        );
+        // Pulsing stepped square quantum warp rings
+        final ringPaint = Paint()
+          ..color = const Color(0x22C77DFF)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..isAntiAlias = false;
+        final center = Offset(w / 2, h * 0.36);
+        for (var i = 0; i < 4; i++) {
+          final r = ((_warpPulse + i * 60) % 240) + 24;
+          canvas.drawRect(
+            Rect.fromCenter(center: center, width: r * 2, height: r * 2),
+            ringPaint,
+          );
+        }
     }
 
-    // Crisp square pixel stars & cross stars
     final palette = _terrainStarColors[terrain]!;
     final starPaint = Paint()..isAntiAlias = false;
     for (final star in _stars) {

@@ -205,17 +205,92 @@ class HudOverlay extends StatelessWidget {
                       ),
                       child: Text(
                         hud.waveBannerText!,
+                        textAlign: TextAlign.center,
                         style: arcadeTextStyle(
-                          fontSize: 16,
+                          fontSize: 15,
                           color: hud.waveBannerText!.contains('BOSS')
                               ? ArcadeColors.gold
                               : Colors.white,
                           letterSpacing: 2,
+                          height: 1.4,
                         ),
                       ),
                     ),
                   ),
                 ),
+              // Bottom Overdrive / Nova Blast bar & Combo badge
+              Positioned(
+                left: 14,
+                right: 14,
+                bottom: 12,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    // Overdrive charge meter
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (hud.combo >= 3) ...[
+                          Text(
+                            '${hud.combo}X COMBO',
+                            style: arcadeTextStyle(
+                              fontSize: 8,
+                              color: ArcadeColors.gold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        Text(
+                          hud.overdriveReady ? 'NOVA READY!' : 'OVERDRIVE',
+                          style: arcadeTextStyle(
+                            fontSize: 7,
+                            color: hud.overdriveReady
+                                ? ArcadeColors.gold
+                                : Colors.white60,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          width: 124,
+                          height: 10,
+                          padding: const EdgeInsets.all(1.5),
+                          decoration: BoxDecoration(
+                            color: ArcadeColors.bg,
+                            border: Border.all(
+                              color: hud.overdriveReady
+                                  ? ArcadeColors.gold
+                                  : ArcadeColors.cyan,
+                              width: 2,
+                            ),
+                          ),
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: hud.overdriveCharge.clamp(0.0, 1.0),
+                            child: Container(
+                              color: hud.overdriveReady
+                                  ? ArcadeColors.gold
+                                  : hud.selectedSkin.accentColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    // Tactile Nova Blast button when 100% charged
+                    if (hud.overdriveReady)
+                      ArcadeButton(
+                        label: 'NOVA',
+                        onPressed: game.triggerNovaBlast,
+                        color: ArcadeColors.gold,
+                        textColor: ArcadeColors.bg,
+                        width: 104,
+                        height: 40,
+                        fontSize: 11,
+                      ),
+                  ],
+                ),
+              ),
             ],
           );
         },
