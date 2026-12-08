@@ -5,7 +5,6 @@ import 'package:flame/components.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/game_state.dart';
-import '../../services/boss_manifest.dart';
 import '../pixel_art.dart';
 import '../space_arcade_game.dart';
 import 'bullet.dart';
@@ -16,10 +15,9 @@ class EnemyShip extends PositionComponent
     required Vector2 position,
     required this.type,
     required this.wave,
-    this.customBoss,
   }) : super(
           position: position,
-          size: customBoss != null ? Vector2(148, 148) : _sizeForType(type),
+          size: _sizeForType(type),
           anchor: Anchor.center,
         ) {
     maxHp = _hpForType(type, wave);
@@ -30,19 +28,15 @@ class EnemyShip extends PositionComponent
 
   final EnemyType type;
   final int wave;
-  final CustomBossConfig? customBoss;
   late final int maxHp;
   late int hp;
   late final int scoreValue;
 
-  SpriteAnimationComponent? _customBossSprite;
   double _baseX = 0;
   double _time = 0;
   double _fireTimer = 1.0;
   double _hitFlash = 0;
   double _bossDirection = 1;
-  int _bossAttackPhase = 0;
-  bool _bossEnragedAnnounced = false;
 
   static Vector2 _sizeForType(EnemyType type) {
     return switch (type) {
@@ -100,41 +94,11 @@ class EnemyShip extends PositionComponent
       EnemyType.striker => 1.2,
       EnemyType.sniper => 1.0,
       EnemyType.heavy => 1.4,
-      EnemyType.boss => 1.0,
+      EnemyType.boss => 1.1,
     };
 
     if (type == EnemyType.boss) {
-      final bossLabel =
-          customBoss?.name ?? 'DREADNOUGHT MK-${(wave / 3).ceil()}';
-      game.updateBossHealth(1.0, bossLabel);
-
-      if (customBoss != null) {
-        try {
-          final image = await game.images.load(customBoss!.sheet);
-          final animation = SpriteAnimation.fromFrameData(
-            image,
-            SpriteAnimationData.sequenced(
-              amount: customBoss!.frames,
-              stepTime: customBoss!.stepTime,
-              textureSize: Vector2(
-                customBoss!.frameWidth,
-                customBoss!.frameHeight,
-              ),
-            ),
-          );
-          _customBossSprite = SpriteAnimationComponent(
-            animation: animation,
-            size: size,
-            position: Vector2.zero(),
-            paint: Paint()
-              ..filterQuality = FilterQuality.none
-              ..isAntiAlias = false,
-          );
-          add(_customBossSprite!);
-        } catch (_) {
-          _customBossSprite = null;
-        }
-      }
+      game.updateBossHealth(1.0, 'DREADNOUGHT MK-${(wave / 3).ceil()}');
     }
   }
 
@@ -164,7 +128,6 @@ class EnemyShip extends PositionComponent
         position.y += 78 * speedBoost * dt;
 
       case EnemyType.sniper:
-        // Hovers near upper third while sniping, then retreats downward after 5s
         final hoverY = game.size.y * 0.24;
         if (_time < 5.0 && position.y < hoverY) {
           position.y += 135 * dt;
@@ -176,7 +139,6 @@ class EnemyShip extends PositionComponent
         }
 
       case EnemyType.kamikaze:
-        // Steers toward player's X while diving rapidly
         final targetX = game.playerPosition.x;
         final dx = (targetX - position.x).clamp(-130.0, 130.0);
         position.x = (position.x + dx * 1.45 * dt)
@@ -202,24 +164,18 @@ class EnemyShip extends PositionComponent
   }
 
   void _updateBoss(double dt) {
-    const targetY = 148.0;
+    const targetY = 136.0;
     if (position.y < targetY) {
       position.y = min(targetY, position.y + 95 * dt);
       return;
     }
 
     final enraged = hp < maxHp * 0.5;
-    if (enraged && !_bossEnragedAnnounced) {
-      _bossEnragedAnnounced = true;
-      game.soundManager.play('vine_boom.mp3', volume: 0.95);
-      game.triggerShake(intensity: 7, duration: 0.25);
-    }
-
-    final horizontalSpeed = enraged ? 148.0 : 94.0;
+    final horizontalSpeed = enraged ? 135.0 : 88.0;
     position.x += _bossDirection * horizontalSpeed * dt;
-    position.y = targetY + sin(_time * (enraged ? 3.2 : 2.1)) * 16;
+    position.y = targetY + sin(_time * 2.2) * 14;
 
-    final margin = size.x / 2 + 10;
+    final margin = size.x / 2 + 12;
     if (position.x <= margin) {
       position.x = margin;
       _bossDirection = 1;
@@ -274,89 +230,19 @@ class EnemyShip extends PositionComponent
         }
 
       case EnemyType.boss:
-        _fireBossPattern();
-    }
-  }
-
-  void _fireBossPattern() {
-    final enraged = hp < maxHp * 0.5;
-    final pattern = _bossAttackPhase % 4;
-    _bossAttackPhase++;
-
-    switch (pattern) {
-      case 0:
-        // Pattern 1: Classic sweeping fan spread
+        // Single clean attack pattern: sweeping fan spread
+        final enraged = hp < maxHp * 0.5;
         _fireTimer = enraged ? 0.85 : 1.15;
-        final count = enraged ? 7 : 5;
+        final count = enraged ? 5 : 3;
         final half = (count - 1) / 2;
         for (var i = 0; i < count; i++) {
-          final spread = (i - half) * 0.21;
+          final spread = (i - half) * 0.24;
           const speed = 265.0;
           game.add(
             EnemyBullet(
-              position: position + Vector2((i - half) * 14, size.y * 0.35),
+              position: position + Vector2((i - half) * 18, size.y * 0.42),
               velocity: Vector2(sin(spread) * speed, cos(spread) * speed),
-              color: const Color(0xFFFF006E),
-            ),
-          );
-        }
-
-      case 1:
-        // Pattern 2: Aimed Sniper Tri-Volley locked onto player
-        _fireTimer = enraged ? 0.8 : 1.1;
-        final baseAim = _aimDirectionToPlayer(speed: enraged ? 330 : 285);
-        final baseAngle = atan2(baseAim.x, baseAim.y);
-        for (final offset in [-0.14, 0.0, 0.14]) {
-          final a = baseAngle + offset;
-          final speed = enraged ? 330.0 : 285.0;
-          game.add(
-            EnemyBullet(
-              position: position + Vector2(0, size.y * 0.32),
-              velocity: Vector2(sin(a) * speed, cos(a) * speed),
-              color: const Color(0xFF00F5D4),
-            ),
-          );
-        }
-
-      case 2:
-        // Pattern 3: 360-degree Radial Ring Burst
-        _fireTimer = enraged ? 1.05 : 1.35;
-        final spokes = enraged ? 12 : 8;
-        final phaseShift = _time * 0.5;
-        for (var i = 0; i < spokes; i++) {
-          final angle = (i / spokes) * pi * 2 + phaseShift;
-          const speed = 220.0;
-          game.add(
-            EnemyBullet(
-              position: position.clone(),
-              velocity: Vector2(cos(angle) * speed, sin(angle) * speed),
-              color: const Color(0xFFFFBE0B),
-            ),
-          );
-        }
-
-      case 3:
-        // Pattern 4: Twin Side Streams + Escort Minion Drop
-        _fireTimer = enraged ? 1.1 : 1.45;
-        for (final side in [-1.0, 1.0]) {
-          game.add(
-            EnemyBullet(
-              position: position + Vector2(side * 46, size.y * 0.28),
-              velocity: Vector2(side * 32, 290),
-              color: const Color(0xFFC77DFF),
-            ),
-          );
-        }
-        // Spawn a minion escort when boss is settled
-        final escortType = enraged ? EnemyType.kamikaze : EnemyType.scout;
-        for (final side in [-1.0, 1.0]) {
-          final spawnX = (position.x + side * 66)
-              .clamp(36.0, game.size.x - 36.0);
-          game.add(
-            EnemyShip(
-              position: Vector2(spawnX, position.y + 36),
-              type: escortType,
-              wave: wave,
+              color: accentColor,
             ),
           );
         }
@@ -480,24 +366,6 @@ class EnemyShip extends PositionComponent
       case EnemyType.boss:
         final enraged = hp < maxHp * 0.5;
         final pulse = (_time * 6).floor().isEven;
-
-        if (_customBossSprite != null) {
-          if (_hitFlash > 0) {
-            _customBossSprite!.paint.colorFilter = const ColorFilter.mode(
-              Colors.white,
-              BlendMode.srcATop,
-            );
-          } else if (enraged && pulse) {
-            _customBossSprite!.paint.colorFilter = ColorFilter.mode(
-              const Color(0xFFFF006E).withValues(alpha: 0.28),
-              BlendMode.srcATop,
-            );
-          } else {
-            _customBossSprite!.paint.colorFilter = null;
-          }
-          break;
-        }
-
         final coreColor = enraged
             ? (pulse ? const Color(0xFFFFBE0B) : const Color(0xFFFF2A6D))
             : const Color(0xFF00F5D4);
