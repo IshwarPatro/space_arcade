@@ -343,13 +343,18 @@ class PlayerShip extends PositionComponent
     }
 
     if (other is EnemyShip) {
-      final isBossLike =
-          other.type == EnemyType.boss || other.type == EnemyType.cthulhu;
+      final isBossLike = other.type == EnemyType.boss ||
+          other.type == EnemyType.cthulhu ||
+          other.type == EnemyType.seraphGod;
       if (!isBossLike) {
         other.destroyFromCollision();
       }
       _takeHit(damage: isBossLike ? 14 : 10);
     }
+  }
+
+  void hitBySonicBlast() {
+    _takeHit(damage: 12);
   }
 
   void _takeHit({int damage = 8}) {

@@ -62,6 +62,7 @@ class EnemyShip extends PositionComponent
       EnemyType.bomber => Vector2(54, 40),
       EnemyType.sentinel => Vector2(54, 46),
       EnemyType.cthulhu => Vector2(126, 96),
+      EnemyType.seraphGod => Vector2(150, 102),
       EnemyType.boss => Vector2(144, 92),
     };
   }
@@ -78,6 +79,7 @@ class EnemyShip extends PositionComponent
       EnemyType.bomber => 4 + scale * 2,
       EnemyType.sentinel => 4 + scale * 2,
       EnemyType.cthulhu => cthulhuHpForWave(wave),
+      EnemyType.seraphGod => 32 + wave * 10,
       EnemyType.boss => 42 + wave * 12,
     };
   }
@@ -93,6 +95,7 @@ class EnemyShip extends PositionComponent
       EnemyType.bomber => 275,
       EnemyType.sentinel => 350,
       EnemyType.cthulhu => 800 * (1 << cthulhuTierForWave(wave).clamp(0, 5)),
+      EnemyType.seraphGod => 1400 + wave * 220,
       EnemyType.boss => 1500 + wave * 250,
     };
   }
@@ -108,6 +111,7 @@ class EnemyShip extends PositionComponent
       EnemyType.bomber => const Color(0xFF38BDF8),
       EnemyType.sentinel => const Color(0xFFFFBE0B),
       EnemyType.cthulhu => const Color(0xFF10B981),
+      EnemyType.seraphGod => const Color(0xFF00D4FF),
       EnemyType.boss => bossVariant.color,
     };
   }
@@ -127,6 +131,7 @@ class EnemyShip extends PositionComponent
       EnemyType.bomber => 1.6,
       EnemyType.sentinel => 1.3,
       EnemyType.cthulhu => cthulhuTierForWave(wave) == 0 ? 1.7 : 1.15,
+      EnemyType.seraphGod => 1.4,
       EnemyType.boss => 1.1,
     };
 
@@ -139,6 +144,8 @@ class EnemyShip extends PositionComponent
       final tier = cthulhuTierForWave(wave);
       final title = tier == 0 ? 'CTHULHU (AWAKENING)' : 'CTHULHU TIER $tier';
       game.updateBossHealth(1.0, title);
+    } else if (type == EnemyType.seraphGod) {
+      game.updateBossHealth(1.0, 'SERAPHIM GOD');
     }
   }
 
@@ -158,7 +165,9 @@ class EnemyShip extends PositionComponent
       return;
     }
     hp -= amount;
-    if (type == EnemyType.boss || type == EnemyType.cthulhu) {
+    if (type == EnemyType.boss ||
+        type == EnemyType.cthulhu ||
+        type == EnemyType.seraphGod) {
       game.updateBossHealth((hp / maxHp).clamp(0.0, 1.0));
       _checkCthulhuThreshold();
     }
@@ -173,7 +182,9 @@ class EnemyShip extends PositionComponent
     final dmg = max(1, (hp * fraction).ceil());
     hp = max(0, hp - dmg);
     _hitFlash = 0.18;
-    if (type == EnemyType.boss || type == EnemyType.cthulhu) {
+    if (type == EnemyType.boss ||
+        type == EnemyType.cthulhu ||
+        type == EnemyType.seraphGod) {
       game.updateBossHealth((hp / maxHp).clamp(0.0, 1.0));
       _checkCthulhuThreshold();
     }
@@ -185,7 +196,9 @@ class EnemyShip extends PositionComponent
   }
 
   void applyNovaDamage(int amount) {
-    if (type == EnemyType.boss || type == EnemyType.cthulhu) {
+    if (type == EnemyType.boss ||
+        type == EnemyType.cthulhu ||
+        type == EnemyType.seraphGod) {
       hp = max(1, hp - amount);
       _hitFlash = 0.14;
       game.updateBossHealth((hp / maxHp).clamp(0.0, 1.0));
@@ -259,6 +272,7 @@ class EnemyShip extends PositionComponent
             .clamp(size.x / 2, game.size.x - size.x / 2);
 
       case EnemyType.cthulhu:
+      case EnemyType.seraphGod:
       case EnemyType.boss:
         _updateBoss(dt);
     }
@@ -274,6 +288,7 @@ class EnemyShip extends PositionComponent
 
     if (type != EnemyType.boss &&
         type != EnemyType.cthulhu &&
+        type != EnemyType.seraphGod &&
         position.y > game.size.y + size.y) {
       removeFromParent();
     }
@@ -384,6 +399,19 @@ class EnemyShip extends PositionComponent
 
       case EnemyType.cthulhu:
         _fireCthulhuAttack();
+
+      case EnemyType.seraphGod:
+        // Telegraphed Blue Sonic Blast aimed at player's current X lane
+        final enraged = hp < maxHp * 0.5;
+        _fireTimer = enraged ? 2.1 : 2.65;
+        final targetX = game.playerPosition.x.clamp(36.0, game.size.x - 36.0);
+        game.add(
+          SonicBlastBeam(
+            laneX: targetX,
+            originY: position.y + 12,
+            beamWidth: enraged ? 62.0 : 52.0,
+          ),
+        );
 
       case EnemyType.boss:
         _fireBossVariantAttack();
@@ -550,7 +578,9 @@ class EnemyShip extends PositionComponent
       }
 
       hp -= other.damage;
-      if (type == EnemyType.boss || type == EnemyType.cthulhu) {
+      if (type == EnemyType.boss ||
+          type == EnemyType.cthulhu ||
+          type == EnemyType.seraphGod) {
         game.updateBossHealth((hp / maxHp).clamp(0.0, 1.0));
         _checkCthulhuThreshold();
       }
@@ -725,6 +755,24 @@ class EnemyShip extends PositionComponent
             'D': const Color(0xFF064E3B),
             'E': lowHp ? const Color(0xFFFFBE0B) : const Color(0xFFFF2A6D),
             'R': lowHp ? const Color(0xFFFFFFFF) : const Color(0xFFFF006E),
+          },
+          pixelSize: 6,
+          center: center,
+          overrideColor: flash,
+        );
+
+      case EnemyType.seraphGod:
+        final frame = (_time * 6).floor().isEven
+            ? PixelSprites.seraphGodA
+            : PixelSprites.seraphGodB;
+        drawPixelSprite(
+          canvas,
+          rows: frame,
+          palette: const {
+            'W': Color(0xFFF8FAFC),
+            'G': Color(0xFFFFD700),
+            'B': Color(0xFF00B4FF),
+            'C': Color(0xFF00F5D4),
           },
           pixelSize: 6,
           center: center,

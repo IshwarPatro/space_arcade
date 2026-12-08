@@ -129,7 +129,9 @@ class NukeMissile extends PositionComponent
     if (_detonated) return;
 
     if (other is EnemyShip) {
-      if (other.type == EnemyType.boss || other.type == EnemyType.cthulhu) {
+      if (other.type == EnemyType.boss ||
+          other.type == EnemyType.cthulhu ||
+          other.type == EnemyType.seraphGod) {
         _detonateOnBoss(other);
       } else if (game.findActiveBoss() == null) {
         _detonateArea();
@@ -253,5 +255,130 @@ class EnemyBullet extends PositionComponent
     canvas.drawRect(Rect.fromLTWH(2, 0, size.x - 4, size.y), outer);
     canvas.drawRect(Rect.fromLTWH(0, 2, size.x, size.y - 4), outer);
     canvas.drawRect(Rect.fromLTWH(3, 3, size.x - 6, size.y - 6), core);
+  }
+}
+
+/// Telegraphed Blue Sonic Blast fired by the 1-Eye 10-Wings God Monster.
+/// Phase 1 (1.15s): Flashing blue warning lane so the player can dodge.
+/// Phase 2 (0.55s): Blazing electric-blue sonic blast with shockwave bands.
+class SonicBlastBeam extends PositionComponent
+    with HasGameReference<SpaceArcadeGame> {
+  SonicBlastBeam({
+    required this.laneX,
+    required this.originY,
+    this.beamWidth = 54.0,
+  }) : super(position: Vector2(laneX, originY), priority: 12);
+
+  final double laneX;
+  final double originY;
+  final double beamWidth;
+
+  double _elapsed = 0;
+  bool _hasDamagedPlayer = false;
+
+  static const double _warningDuration = 1.15;
+  static const double _blastDuration = 0.55;
+  static const double _totalDuration = _warningDuration + _blastDuration;
+
+  bool get isFiring => _elapsed >= _warningDuration;
+
+  @override
+  void update(double dt) {
+    super.update(dt);
+    _elapsed += dt;
+
+    if (isFiring && !_hasDamagedPlayer && game.phase == GamePhase.playing) {
+      final px = game.playerPosition.x;
+      final py = game.playerPosition.y;
+      if (py >= originY && (px - laneX).abs() <= beamWidth * 0.5 + 14) {
+        _hasDamagedPlayer = true;
+        game.damagePlayerFromSonicBlast();
+      }
+    }
+
+    if (_elapsed >= _totalDuration) {
+      removeFromParent();
+    }
+  }
+
+  @override
+  void render(Canvas canvas) {
+    final beamHeight = max(0.0, game.size.y - originY + 20);
+    final halfW = beamWidth / 2;
+
+    if (!isFiring) {
+      // Phase 1: Clear pulsing blue warning telegraph corridor
+      final warnProgress = (_elapsed / _warningDuration).clamp(0.0, 1.0);
+      final blink = (_elapsed * (8 + warnProgress * 12)).floor().isEven;
+
+      // Translucent warning corridor fill
+      canvas.drawRect(
+        Rect.fromLTWH(-halfW, 0, beamWidth, beamHeight),
+        Paint()
+          ..color = const Color(0xFF00B4FF)
+              .withValues(alpha: blink ? 0.22 : 0.08)
+          ..isAntiAlias = false,
+      );
+
+      // Dashed cyan/blue side boundary rails
+      final railPaint = Paint()
+        ..color = (blink ? const Color(0xFF00F5D4) : const Color(0xFF0096FF))
+        ..isAntiAlias = false;
+      for (double y = 0; y < beamHeight; y += 22) {
+        canvas.drawRect(Rect.fromLTWH(-halfW, y, 3, 12), railPaint);
+        canvas.drawRect(Rect.fromLTWH(halfW - 3, y, 3, 12), railPaint);
+      }
+
+      // Downward chevron warning arrows at top of lane
+      final chevronPaint = Paint()
+        ..color = blink ? Colors.white : const Color(0xFF00F5D4)
+        ..isAntiAlias = false;
+      for (var i = 0; i < 3; i++) {
+        final cy = 22.0 + i * 26.0 + (warnProgress * 14);
+        canvas.drawRect(Rect.fromLTWH(-12, cy, 24, 3), chevronPaint);
+        canvas.drawRect(Rect.fromLTWH(-7, cy + 3, 14, 3), chevronPaint);
+        canvas.drawRect(Rect.fromLTWH(-3, cy + 6, 6, 3), chevronPaint);
+      }
+      return;
+    }
+
+    // Phase 2: Full-power Electric-Blue Sonic Blast Beam!
+    final blastT = ((_elapsed - _warningDuration) / _blastDuration).clamp(0.0, 1.0);
+    final fade = blastT > 0.7 ? (1.0 - (blastT - 0.7) / 0.3) : 1.0;
+    final pulseW = beamWidth * (0.95 + sin(_elapsed * 45) * 0.12) * fade;
+
+    // Outer deep blue aura
+    canvas.drawRect(
+      Rect.fromLTWH(-pulseW * 0.65, 0, pulseW * 1.3, beamHeight),
+      Paint()
+        ..color = const Color(0xFF0077FF).withValues(alpha: 0.45 * fade)
+        ..isAntiAlias = false,
+    );
+    // Mid electric sonic blue
+    canvas.drawRect(
+      Rect.fromLTWH(-pulseW / 2, 0, pulseW, beamHeight),
+      Paint()
+        ..color = const Color(0xFF00D4FF).withValues(alpha: 0.92 * fade)
+        ..isAntiAlias = false,
+    );
+    // White-hot sonic core
+    canvas.drawRect(
+      Rect.fromLTWH(-pulseW * 0.22, 0, pulseW * 0.44, beamHeight),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.95 * fade)
+        ..isAntiAlias = false,
+    );
+
+    // Scrolling horizontal sonic wave rings pulsing down the beam
+    final ringPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.8 * fade)
+      ..isAntiAlias = false;
+    final scroll = (_elapsed * 620) % 48;
+    for (double y = scroll; y < beamHeight; y += 48) {
+      canvas.drawRect(
+        Rect.fromLTWH(-pulseW * 0.72, y, pulseW * 1.44, 4),
+        ringPaint,
+      );
+    }
   }
 }

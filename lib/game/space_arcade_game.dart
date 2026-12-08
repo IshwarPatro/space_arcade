@@ -43,6 +43,7 @@ class SpaceArcadeGame extends FlameGame
   double _shakeIntensity = 0;
   bool _bossActive = false;
   bool _initialCthulhuSpawned = false;
+  bool _wave1SeraphSpawned = false;
   bool _goldenShieldDroppedForWave = false;
   bool _redRotateDroppedForWave = false;
   int _heavyLaserBlockIndex = -1;
@@ -77,11 +78,19 @@ class SpaceArcadeGame extends FlameGame
     for (final child in children) {
       if (child is EnemyShip &&
           child.isMounted &&
-          (child.type == EnemyType.boss || child.type == EnemyType.cthulhu)) {
+          (child.type == EnemyType.boss ||
+              child.type == EnemyType.cthulhu ||
+              child.type == EnemyType.seraphGod)) {
         return child;
       }
     }
     return null;
+  }
+
+  void damagePlayerFromSonicBlast() {
+    if (_player.isMounted) {
+      _player.hitBySonicBlast();
+    }
   }
 
   void applyLaserBeamDamage({
@@ -148,7 +157,7 @@ class SpaceArcadeGame extends FlameGame
 
     // Clear every enemy, asteroid, and enemy bullet on the wave
     for (final child in children.toList()) {
-      if (child is EnemyBullet) {
+      if (child is EnemyBullet || child is SonicBlastBeam) {
         child.removeFromParent();
       } else if (child is Asteroid) {
         onAsteroidDestroyed(
@@ -307,7 +316,7 @@ class SpaceArcadeGame extends FlameGame
 
     // Clear all enemy bullets & blast every enemy/asteroid on screen
     for (final child in children.toList()) {
-      if (child is EnemyBullet) {
+      if (child is EnemyBullet || child is SonicBlastBeam) {
         child.removeFromParent();
       } else if (child is Asteroid) {
         child.destroyFromCollision();
@@ -391,6 +400,7 @@ class SpaceArcadeGame extends FlameGame
     _isNewHighScore = false;
     _bossActive = false;
     _initialCthulhuSpawned = false;
+    _wave1SeraphSpawned = false;
     _goldenShieldDroppedForWave = false;
     _redRotateDroppedForWave = false;
     _heavyLaserBlockIndex = -1;
@@ -454,6 +464,7 @@ class SpaceArcadeGame extends FlameGame
           child is PlayerBullet ||
           child is NukeMissile ||
           child is EnemyBullet ||
+          child is SonicBlastBeam ||
           child is PowerUpPickup ||
           child is ExplosionEffect ||
           child is FloatingScoreText) {
@@ -525,7 +536,7 @@ class SpaceArcadeGame extends FlameGame
     if (!_bossActive) {
       _waveTimer += dt;
 
-      // Spawn weak initial Cthulhu boss early on Wave 1
+      // Spawn weak initial Cthulhu boss early on Wave 1 (unchanged sequence)
       if (_wave == 1 && !_initialCthulhuSpawned && _waveTimer >= 2.5) {
         _initialCthulhuSpawned = true;
         _bossActive = true;
@@ -537,6 +548,26 @@ class SpaceArcadeGame extends FlameGame
             wave: 1,
           ),
         );
+        _emitHud();
+        return;
+      }
+
+      // Level 1 Boss: 1-Eye 10-Wings God Monster appears on Wave 1 after Cthulhu
+      if (_wave == 1 &&
+          _initialCthulhuSpawned &&
+          !_wave1SeraphSpawned &&
+          _waveTimer >= 5.5) {
+        _wave1SeraphSpawned = true;
+        _bossActive = true;
+        _showWaveBanner('SERAPHIM GOD\nWAVE 1 BOSS');
+        add(
+          EnemyShip(
+            position: Vector2(size.x / 2, -70),
+            type: EnemyType.seraphGod,
+            wave: 1,
+          ),
+        );
+        _dropGoldenRotateForBoss();
         _emitHud();
         return;
       }
@@ -634,14 +665,38 @@ class SpaceArcadeGame extends FlameGame
       _dropGoldenRotateForBoss();
     } else if (_wave % 3 == 0) {
       _bossActive = true;
-      final variant = _drawShuffledBoss();
-      _showWaveBanner('${variant.title}\nBOSS WAVE $_wave');
+      // Random chance for the 1-Eye 10-Wings God Monster to appear on boss waves
+      if (_rng.nextDouble() < 0.28) {
+        _showWaveBanner('SERAPHIM GOD\nAPPEARS!');
+        add(
+          EnemyShip(
+            position: Vector2(size.x / 2, -70),
+            type: EnemyType.seraphGod,
+            wave: _wave,
+          ),
+        );
+      } else {
+        final variant = _drawShuffledBoss();
+        _showWaveBanner('${variant.title}\nBOSS WAVE $_wave');
+        add(
+          EnemyShip(
+            position: Vector2(size.x / 2, -70),
+            type: EnemyType.boss,
+            wave: _wave,
+            bossVariant: variant,
+          ),
+        );
+      }
+      _dropGoldenRotateForBoss();
+    } else if (_wave > 1 && _rng.nextDouble() < 0.14) {
+      // Random ambush appearance of the 1-Eye 10-Wings God Monster on non-boss waves
+      _bossActive = true;
+      _showWaveBanner('SERAPHIM GOD\nAPPEARS!');
       add(
         EnemyShip(
           position: Vector2(size.x / 2, -70),
-          type: EnemyType.boss,
+          type: EnemyType.seraphGod,
           wave: _wave,
-          bossVariant: variant,
         ),
       );
       _dropGoldenRotateForBoss();
@@ -737,8 +792,9 @@ class SpaceArcadeGame extends FlameGame
     final points = (enemy.scoreValue * comboMultiplier).round();
     _addScore(points);
 
-    final isBoss =
-        enemy.type == EnemyType.boss || enemy.type == EnemyType.cthulhu;
+    final isBoss = enemy.type == EnemyType.boss ||
+        enemy.type == EnemyType.cthulhu ||
+        enemy.type == EnemyType.seraphGod;
     spawnExplosion(
       enemy.position.clone(),
       color: enemy.accentColor,

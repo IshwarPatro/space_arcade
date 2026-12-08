@@ -359,6 +359,48 @@ class PixelSprites {
     '......C......',
   ];
 
+  // 25x17 One-Eye Ten-Wings God Monster (Frame A — 5 wing pairs = 10 wings)
+  static const List<String> seraphGodA = [
+    'WW.....................WW',
+    '.WWG.................GWW.',
+    '..WWGG....GGGGG....GGWW..',
+    'WW..WGG..GWWWWWG..GGW..WW',
+    '.WWG.WGG.GWWBWWG.GGW.GWW.',
+    '..WWGGWGGGWBCBWGGGWGGWW..',
+    'WWW..WGG.GWWBWWG.GGW..WWW',
+    '.WWWG.WG..GWWWWG..GW.GWWW',
+    '..WWGG.G...GGGG...G.GGWW.',
+    'WW..WGG...GBBBBG...GGW..WW',
+    '.WWG..GG..G.BB.G..GG..GWW',
+    '..WWG..G...BBBB...G..GWW.',
+    'W...WGG....G..G....GGW..W',
+    '.WW..GG............GG..WW',
+    '..WW..G............G..WW.',
+    '...W..................W..',
+    '.........................',
+  ];
+
+  // 25x17 One-Eye Ten-Wings God Monster (Frame B — wings flapping)
+  static const List<String> seraphGodB = [
+    '.WW...................WW.',
+    '..WWG...............GWW..',
+    'WW.WWGG...GGGGG...GGWW.WW',
+    '.WW.WGG..GWWWWWG..GGW.WW.',
+    '..WWGWGG.GWWBWWG.GGWGWW..',
+    'WWW.GGWGGGWBCBWGGGWGG.WWW',
+    '.WW..WGG.GWWBWWG.GGW..WW.',
+    '..WWG.WG..GWWWWG..GW.GWW.',
+    'WW.WGG.G...GGGG...G.GGW.WW',
+    '.WW.WGG...GBBBBG...GGW.WW',
+    '..WW..GG..G.BB.G..GG..WW.',
+    'W..WG..G...BBBB...G..GW.W',
+    '.WW.WGG....G..G....GGW.WW',
+    '..WW.GG............GG.WW.',
+    '...W..G............G..W..',
+    '.........................',
+    '.........................',
+  ];
+
   // 21x16 Cosmic Cthulhu Boss with animated writhing tentacles (Frame A)
   static const List<String> cthulhuA = [
     '.......TTTTTTT.......',
