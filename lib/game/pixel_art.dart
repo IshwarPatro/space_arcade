@@ -359,6 +359,46 @@ class PixelSprites {
     '......C......',
   ];
 
+  // 21x16 Cosmic Cthulhu Boss with animated writhing tentacles (Frame A)
+  static const List<String> cthulhuA = [
+    '.......TTTTTTT.......',
+    '.....TTGGGGGGGTT.....',
+    '....TGGGGGGGGGGGT....',
+    '.W..TGGERGGGREGGT..W.',
+    'WW.TTGGWRGGGWRGGTT.WW',
+    'WWWTTGGGGGGGGGGGTTWWW',
+    'WWW.TGGDDDDDDDGGT.WWW',
+    '.WW..TGGTTTTTGGT..WW.',
+    '..W..TT.T.T.T.TT..W..',
+    '....TT.TT.T.TT.TT....',
+    '...TT..T..T..T..TT...',
+    '..TT..TT..T..TT..TT..',
+    '..T...T..TT...T...T..',
+    '...T..T..T...T...T...',
+    '....T...T....T.......',
+    '........T............',
+  ];
+
+  // 21x16 Cosmic Cthulhu Boss with animated writhing tentacles (Frame B)
+  static const List<String> cthulhuB = [
+    '.......TTTTTTT.......',
+    '.....TTGGGGGGGTT.....',
+    '....TGGGGGGGGGGGT....',
+    '..W.TGGERGGGREGGT.W..',
+    '.WWTTGGWRGGGWRGGTTWW.',
+    'WWWTTGGGGGGGGGGGTTWWW',
+    '.WW.TGGDDDDDDDGGT.WW.',
+    '..W..TGGTTTTTGGT..W..',
+    '....TT..T.T.T..TT....',
+    '...TT..T.TTT.T..TT...',
+    '..TT..TT..T..TT..TT..',
+    '...T..T...T...T..T...',
+    '...TT..T..T..T..TT...',
+    '..T....T.T.T....T....',
+    '.......T...T.........',
+    '...........T.........',
+  ];
+
   // 23x14 Dreadnought Boss
   static const List<String> boss = [
     '....MMMMMMMMMMMMMMM....',

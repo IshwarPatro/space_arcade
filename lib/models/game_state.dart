@@ -16,6 +16,7 @@ enum EnemyType {
   jellyfish,
   bomber,
   sentinel,
+  cthulhu,
   boss,
 }
 
@@ -156,6 +157,7 @@ enum PowerUpType {
   rapidFire,
   tripleShot,
   shield,
+  goldenShield,
   repair,
 }
 
@@ -168,6 +170,8 @@ extension PowerUpMeta on PowerUpType {
         return 'SPREAD';
       case PowerUpType.shield:
         return 'SHIELD';
+      case PowerUpType.goldenShield:
+        return 'GOLD SHIELD';
       case PowerUpType.repair:
         return 'REPAIR';
     }
@@ -181,6 +185,8 @@ extension PowerUpMeta on PowerUpType {
         return const Color(0xFF00F5D4);
       case PowerUpType.shield:
         return const Color(0xFF3A86FF);
+      case PowerUpType.goldenShield:
+        return const Color(0xFFFFD700);
       case PowerUpType.repair:
         return const Color(0xFF4ADE80);
     }
@@ -194,6 +200,8 @@ extension PowerUpMeta on PowerUpType {
         return Icons.call_split;
       case PowerUpType.shield:
         return Icons.shield;
+      case PowerUpType.goldenShield:
+        return Icons.verified_user;
       case PowerUpType.repair:
         return Icons.favorite;
     }
@@ -213,6 +221,8 @@ class HudSnapshot {
     this.overdriveCharge = 0.0,
     this.isNewHighScore = false,
     this.hasShield = false,
+    this.goldenShieldHp = 0,
+    this.goldenShieldMaxHp = 0,
     this.rapidFireRemaining = 0,
     this.tripleShotRemaining = 0,
     this.selectedSkin = ShipSkin.vanguard,
@@ -233,6 +243,8 @@ class HudSnapshot {
   final double overdriveCharge;
   final bool isNewHighScore;
   final bool hasShield;
+  final int goldenShieldHp;
+  final int goldenShieldMaxHp;
   final double rapidFireRemaining;
   final double tripleShotRemaining;
   final ShipSkin selectedSkin;
@@ -242,6 +254,9 @@ class HudSnapshot {
   final String? waveBannerText;
 
   bool get overdriveReady => overdriveCharge >= 1.0;
+  bool get hasGoldenShield => goldenShieldHp > 0 && goldenShieldMaxHp > 0;
+  double get goldenShieldFraction =>
+      goldenShieldMaxHp > 0 ? (goldenShieldHp / goldenShieldMaxHp).clamp(0.0, 1.0) : 0.0;
 
   HudSnapshot copyWith({
     int? score,
@@ -255,6 +270,8 @@ class HudSnapshot {
     double? overdriveCharge,
     bool? isNewHighScore,
     bool? hasShield,
+    int? goldenShieldHp,
+    int? goldenShieldMaxHp,
     double? rapidFireRemaining,
     double? tripleShotRemaining,
     ShipSkin? selectedSkin,
@@ -277,6 +294,8 @@ class HudSnapshot {
       overdriveCharge: overdriveCharge ?? this.overdriveCharge,
       isNewHighScore: isNewHighScore ?? this.isNewHighScore,
       hasShield: hasShield ?? this.hasShield,
+      goldenShieldHp: goldenShieldHp ?? this.goldenShieldHp,
+      goldenShieldMaxHp: goldenShieldMaxHp ?? this.goldenShieldMaxHp,
       rapidFireRemaining: rapidFireRemaining ?? this.rapidFireRemaining,
       tripleShotRemaining: tripleShotRemaining ?? this.tripleShotRemaining,
       selectedSkin: selectedSkin ?? this.selectedSkin,

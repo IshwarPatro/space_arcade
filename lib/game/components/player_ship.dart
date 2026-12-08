@@ -27,8 +27,13 @@ class PlayerShip extends PositionComponent
   double _rapidFireTimer = 0;
   double _tripleShotTimer = 0;
   bool _hasShield = false;
+  int _goldenShieldHp = 0;
+  int _goldenShieldMaxHp = 0;
 
   bool get hasShield => _hasShield;
+  bool get hasGoldenShield => _goldenShieldHp > 0 && _goldenShieldMaxHp > 0;
+  int get goldenShieldHp => _goldenShieldHp;
+  int get goldenShieldMaxHp => _goldenShieldMaxHp;
   double get rapidFireRemaining => _rapidFireTimer;
   double get tripleShotRemaining => _tripleShotTimer;
   bool get isInvulnerable => _invulnerableTimer > 0;
@@ -59,6 +64,8 @@ class PlayerShip extends PositionComponent
     _rapidFireTimer = 0;
     _tripleShotTimer = 0;
     _hasShield = false;
+    _goldenShieldHp = 0;
+    _goldenShieldMaxHp = 0;
     _tilt = 0;
   }
 
@@ -85,9 +92,21 @@ class PlayerShip extends PositionComponent
         _tripleShotTimer = 9.0;
       case PowerUpType.shield:
         _hasShield = true;
+      case PowerUpType.goldenShield:
+        final durability = game.goldenShieldDurabilityForUpcomingCthulhu();
+        _goldenShieldMaxHp = durability;
+        _goldenShieldHp = durability;
       case PowerUpType.repair:
         game.healPlayer();
     }
+    game.syncPowerUpState();
+  }
+
+  void expireGoldenShield() {
+    if (!hasGoldenShield) return;
+    _goldenShieldHp = 0;
+    _goldenShieldMaxHp = 0;
+    game.onGoldenShieldBroken(position.clone(), expiredByBossThreshold: true);
     game.syncPowerUpState();
   }
 
@@ -256,26 +275,41 @@ class PlayerShip extends PositionComponent
 
     if (other is EnemyBullet) {
       other.removeFromParent();
-      _takeHit();
+      _takeHit(damage: other.isMine ? 10 : 6);
       return;
     }
 
     if (other is Asteroid) {
       other.destroyFromCollision();
-      _takeHit();
+      _takeHit(damage: 10);
       return;
     }
 
     if (other is EnemyShip) {
-      if (other.type != EnemyType.boss) {
+      final isBossLike =
+          other.type == EnemyType.boss || other.type == EnemyType.cthulhu;
+      if (!isBossLike) {
         other.destroyFromCollision();
       }
-      _takeHit();
+      _takeHit(damage: isBossLike ? 14 : 10);
     }
   }
 
-  void _takeHit() {
+  void _takeHit({int damage = 8}) {
     if (_invulnerableTimer > 0) return;
+
+    if (hasGoldenShield) {
+      _goldenShieldHp = max(0, _goldenShieldHp - damage);
+      _invulnerableTimer = 0.45;
+      if (_goldenShieldHp <= 0) {
+        _goldenShieldMaxHp = 0;
+        game.onGoldenShieldBroken(position.clone());
+      } else {
+        game.triggerShake(intensity: 3.5, duration: 0.12);
+      }
+      game.syncPowerUpState();
+      return;
+    }
 
     if (_hasShield) {
       _hasShield = false;
@@ -319,19 +353,21 @@ class PlayerShip extends PositionComponent
       pixelSize: 4,
     );
 
-    // Stepped pixel energy shield frame
-    if (_hasShield) {
-      final shieldColor = const Color(0xFF3A86FF);
+    // Stepped pixel energy shield frame (Golden Shield takes visual priority)
+    if (hasGoldenShield || _hasShield) {
+      final shieldColor = hasGoldenShield
+          ? const Color(0xFFFFD700)
+          : const Color(0xFF3A86FF);
       final fill = Paint()
-        ..color = shieldColor.withValues(alpha: 0.14)
+        ..color = shieldColor.withValues(alpha: hasGoldenShield ? 0.20 : 0.14)
         ..isAntiAlias = false;
       final stroke = Paint()
         ..color = shieldColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
+        ..strokeWidth = hasGoldenShield ? 3.5 : 3.0
         ..isAntiAlias = false;
 
-      const s = 34.0;
+      final s = hasGoldenShield ? 37.0 : 34.0;
       const cut = 10.0;
       final oct = Path()
         ..moveTo(-s + cut, -s)

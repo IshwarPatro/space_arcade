@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spacecraftarcade/game/components/enemy_ship.dart';
 import 'package:spacecraftarcade/main.dart';
 import 'package:spacecraftarcade/models/game_state.dart';
 import 'package:spacecraftarcade/services/score_repository.dart';
@@ -48,6 +49,16 @@ void main() {
       expect(cleared.bossHealthFraction, isNull);
       expect(cleared.bossName, isNull);
       expect(cleared.waveBannerText, isNull);
+    });
+  });
+
+  group('Cthulhu scaling', () {
+    test('doubles HP every 10th wave starting from weak initial encounter', () {
+      expect(EnemyShip.cthulhuTierForWave(1), 0);
+      expect(EnemyShip.cthulhuHpForWave(1), 24);
+      expect(EnemyShip.cthulhuHpForWave(10), 48);
+      expect(EnemyShip.cthulhuHpForWave(20), 96);
+      expect(EnemyShip.cthulhuHpForWave(30), 192);
     });
   });
 

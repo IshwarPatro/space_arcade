@@ -34,11 +34,20 @@ class EnemyShip extends PositionComponent
   late final int scoreValue;
 
   int _sentinelShield = 0;
+  int _cthulhuAttackIndex = 0;
+  bool _cthulhu30PercentTriggered = false;
   double _baseX = 0;
   double _time = 0;
   double _fireTimer = 1.0;
   double _hitFlash = 0;
   double _bossDirection = 1;
+
+  static int cthulhuTierForWave(int wave) => wave <= 1 ? 0 : wave ~/ 10;
+
+  static int cthulhuHpForWave(int wave) {
+    final tier = cthulhuTierForWave(wave).clamp(0, 6);
+    return 24 * (1 << tier);
+  }
 
   static Vector2 _sizeForType(EnemyType type) {
     return switch (type) {
@@ -50,6 +59,7 @@ class EnemyShip extends PositionComponent
       EnemyType.jellyfish => Vector2(46, 42),
       EnemyType.bomber => Vector2(54, 40),
       EnemyType.sentinel => Vector2(54, 46),
+      EnemyType.cthulhu => Vector2(126, 96),
       EnemyType.boss => Vector2(144, 92),
     };
   }
@@ -65,6 +75,7 @@ class EnemyShip extends PositionComponent
       EnemyType.jellyfish => 3 + scale,
       EnemyType.bomber => 4 + scale * 2,
       EnemyType.sentinel => 4 + scale * 2,
+      EnemyType.cthulhu => cthulhuHpForWave(wave),
       EnemyType.boss => 42 + wave * 12,
     };
   }
@@ -79,6 +90,7 @@ class EnemyShip extends PositionComponent
       EnemyType.jellyfish => 250,
       EnemyType.bomber => 275,
       EnemyType.sentinel => 350,
+      EnemyType.cthulhu => 800 * (1 << cthulhuTierForWave(wave).clamp(0, 5)),
       EnemyType.boss => 1500 + wave * 250,
     };
   }
@@ -93,6 +105,7 @@ class EnemyShip extends PositionComponent
       EnemyType.jellyfish => const Color(0xFF00F5D4),
       EnemyType.bomber => const Color(0xFF38BDF8),
       EnemyType.sentinel => const Color(0xFFFFBE0B),
+      EnemyType.cthulhu => const Color(0xFF10B981),
       EnemyType.boss => const Color(0xFFFF006E),
     };
   }
@@ -111,19 +124,34 @@ class EnemyShip extends PositionComponent
       EnemyType.jellyfish => 1.5,
       EnemyType.bomber => 1.6,
       EnemyType.sentinel => 1.3,
+      EnemyType.cthulhu => cthulhuTierForWave(wave) == 0 ? 1.7 : 1.15,
       EnemyType.boss => 1.1,
     };
 
     if (type == EnemyType.boss) {
       game.updateBossHealth(1.0, 'DREADNOUGHT MK-${(wave / 3).ceil()}');
+    } else if (type == EnemyType.cthulhu) {
+      final tier = cthulhuTierForWave(wave);
+      final title = tier == 0 ? 'CTHULHU (AWAKENING)' : 'CTHULHU TIER $tier';
+      game.updateBossHealth(1.0, title);
+    }
+  }
+
+  void _checkCthulhuThreshold() {
+    if (type == EnemyType.cthulhu &&
+        !_cthulhu30PercentTriggered &&
+        hp <= maxHp * 0.30) {
+      _cthulhu30PercentTriggered = true;
+      game.onCthulhuReached30Percent();
     }
   }
 
   void applyNovaDamage(int amount) {
-    if (type == EnemyType.boss) {
+    if (type == EnemyType.boss || type == EnemyType.cthulhu) {
       hp = max(1, hp - amount);
       _hitFlash = 0.14;
       game.updateBossHealth((hp / maxHp).clamp(0.0, 1.0));
+      _checkCthulhuThreshold();
       return;
     }
     hp -= amount;
@@ -178,23 +206,21 @@ class EnemyShip extends PositionComponent
         position.y += 235 * speedBoost * dt;
 
       case EnemyType.jellyfish:
-        // Pulsing organic drift
         position.y += (82 + sin(_time * 4.5) * 36) * speedBoost * dt;
         position.x = (_baseX + cos(_time * 2.2) * 52)
             .clamp(size.x / 2, game.size.x - size.x / 2);
 
       case EnemyType.bomber:
-        // Cruises diagonally across mid-space dropping plasma mines
         position.y += 88 * speedBoost * dt;
         position.x = (_baseX + sin(_time * 1.8) * 95)
             .clamp(size.x / 2, game.size.x - size.x / 2);
 
       case EnemyType.sentinel:
-        // Steady heavy march with lateral strafe
         position.y += 72 * speedBoost * dt;
         position.x = (_baseX + sin(_time * 2.6) * 44)
             .clamp(size.x / 2, game.size.x - size.x / 2);
 
+      case EnemyType.cthulhu:
       case EnemyType.boss:
         _updateBoss(dt);
     }
@@ -208,7 +234,9 @@ class EnemyShip extends PositionComponent
       }
     }
 
-    if (type != EnemyType.boss && position.y > game.size.y + size.y) {
+    if (type != EnemyType.boss &&
+        type != EnemyType.cthulhu &&
+        position.y > game.size.y + size.y) {
       removeFromParent();
     }
   }
@@ -280,7 +308,6 @@ class EnemyShip extends PositionComponent
         }
 
       case EnemyType.jellyfish:
-        // 4-way diagonal bio-plasma cross
         _fireTimer = 2.0;
         const speed = 210.0;
         for (final angle in [pi * 0.25, pi * 0.75, pi * 1.25, pi * 1.75]) {
@@ -294,7 +321,6 @@ class EnemyShip extends PositionComponent
         }
 
       case EnemyType.bomber:
-        // Drops slow-drifting proximity plasma mines
         _fireTimer = 1.9;
         game.add(
           EnemyBullet(
@@ -307,7 +333,6 @@ class EnemyShip extends PositionComponent
         );
 
       case EnemyType.sentinel:
-        // Twin straight golden laser burst
         _fireTimer = 1.5;
         for (final dx in [-16.0, 16.0]) {
           game.add(
@@ -318,6 +343,9 @@ class EnemyShip extends PositionComponent
             ),
           );
         }
+
+      case EnemyType.cthulhu:
+        _fireCthulhuAttack();
 
       case EnemyType.boss:
         // Single clean attack pattern: sweeping fan spread
@@ -333,6 +361,70 @@ class EnemyShip extends PositionComponent
               position: position + Vector2((i - half) * 18, size.y * 0.42),
               velocity: Vector2(sin(spread) * speed, cos(spread) * speed),
               color: accentColor,
+            ),
+          );
+        }
+    }
+  }
+
+  void _fireCthulhuAttack() {
+    final tier = cthulhuTierForWave(wave);
+    final unlockedCount = (tier + 1).clamp(1, 4);
+    final pattern = _cthulhuAttackIndex % unlockedCount;
+    _cthulhuAttackIndex++;
+
+    switch (pattern) {
+      case 0:
+        // Tier 0 (Initial weak Cthulhu): slow single tentacle bolt
+        _fireTimer = tier == 0 ? 1.85 : 1.25;
+        game.add(
+          EnemyBullet(
+            position: position + Vector2(0, size.y * 0.44),
+            velocity: Vector2(0, tier == 0 ? 195 : 255),
+            color: const Color(0xFF10B981),
+          ),
+        );
+
+      case 1:
+        // Tier 1 (Wave 10+): Twin Tentacle Cross-Swipe
+        _fireTimer = 1.2;
+        for (final spread in [-0.26, 0.26]) {
+          game.add(
+            EnemyBullet(
+              position: position + Vector2(spread * 90, size.y * 0.42),
+              velocity: Vector2(sin(spread) * 265, cos(spread) * 265),
+              color: const Color(0xFF00F5D4),
+            ),
+          );
+        }
+
+      case 2:
+        // Tier 2 (Wave 20+): Aimed Eldritch Eye Volley
+        _fireTimer = 1.15;
+        final aim = _aimDirectionToPlayer(speed: 300);
+        final baseAngle = atan2(aim.x, aim.y);
+        for (final off in [-0.14, 0.0, 0.14]) {
+          final a = baseAngle + off;
+          game.add(
+            EnemyBullet(
+              position: position + Vector2(0, size.y * 0.2),
+              velocity: Vector2(sin(a) * 300, cos(a) * 300),
+              color: const Color(0xFFFF2A6D),
+            ),
+          );
+        }
+
+      case 3:
+        // Tier 3+ (Wave 30+): 8-Way Abyssal Tentacle Ring
+        _fireTimer = 1.35;
+        const spokes = 8;
+        for (var i = 0; i < spokes; i++) {
+          final angle = (i / spokes) * pi * 2 + _time * 0.4;
+          game.add(
+            EnemyBullet(
+              position: position.clone(),
+              velocity: Vector2(cos(angle) * 225, sin(angle) * 225),
+              color: const Color(0xFFFFBE0B),
             ),
           );
         }
@@ -355,8 +447,9 @@ class EnemyShip extends PositionComponent
       }
 
       hp -= other.damage;
-      if (type == EnemyType.boss) {
+      if (type == EnemyType.boss || type == EnemyType.cthulhu) {
         game.updateBossHealth((hp / maxHp).clamp(0.0, 1.0));
+        _checkCthulhuThreshold();
       }
 
       if (hp <= 0) {
@@ -505,7 +598,6 @@ class EnemyShip extends PositionComponent
           center: center,
           overrideColor: flash,
         );
-        // Front energy barrier while sentinel shield is active
         if (_sentinelShield > 0) {
           canvas.drawRect(
             Rect.fromLTWH(2, size.y - 3, size.x - 4, 4),
@@ -514,6 +606,27 @@ class EnemyShip extends PositionComponent
               ..isAntiAlias = false,
           );
         }
+
+      case EnemyType.cthulhu:
+        final frame = (_time * 4.5).floor().isEven
+            ? PixelSprites.cthulhuA
+            : PixelSprites.cthulhuB;
+        final lowHp = hp <= maxHp * 0.30;
+        drawPixelSprite(
+          canvas,
+          rows: frame,
+          palette: {
+            'G': const Color(0xFF059669),
+            'T': const Color(0xFF10B981),
+            'W': const Color(0xFF065F46),
+            'D': const Color(0xFF064E3B),
+            'E': lowHp ? const Color(0xFFFFBE0B) : const Color(0xFFFF2A6D),
+            'R': lowHp ? const Color(0xFFFFFFFF) : const Color(0xFFFF006E),
+          },
+          pixelSize: 6,
+          center: center,
+          overrideColor: flash,
+        );
 
       case EnemyType.boss:
         final enraged = hp < maxHp * 0.5;

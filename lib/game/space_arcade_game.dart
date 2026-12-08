@@ -42,6 +42,8 @@ class SpaceArcadeGame extends FlameGame
   double _shakeTimer = 0;
   double _shakeIntensity = 0;
   bool _bossActive = false;
+  bool _initialCthulhuSpawned = false;
+  bool _goldenShieldDroppedForWave = false;
 
   int _score = 0;
   int _highScore = 0;
@@ -79,6 +81,44 @@ class SpaceArcadeGame extends FlameGame
       }
     }
     return nearest;
+  }
+
+  int goldenShieldDurabilityForUpcomingCthulhu() {
+    final nextCthulhuWave = _wave % 10 == 0
+        ? _wave
+        : ((_wave ~/ 10) + 1) * 10;
+    final bossHp = EnemyShip.cthulhuHpForWave(nextCthulhuWave);
+    return max(1, (bossHp * 0.70).round());
+  }
+
+  void onCthulhuReached30Percent() {
+    if (_player.isMounted && _player.hasGoldenShield) {
+      _player.expireGoldenShield();
+      _showWaveBanner('GOLDEN SHIELD FADED!');
+    }
+  }
+
+  void onGoldenShieldBroken(
+    Vector2 pos, {
+    bool expiredByBossThreshold = false,
+  }) {
+    triggerShake(intensity: 7, duration: 0.25);
+    HapticFeedback.mediumImpact();
+    spawnExplosion(
+      pos,
+      color: const Color(0xFFFFD700),
+      radius: 48,
+      particleCount: 28,
+    );
+    if (!expiredByBossThreshold) {
+      add(
+        FloatingScoreText(
+          position: pos - Vector2(0, 26),
+          text: 'SHIELD SHATTERED!',
+          color: const Color(0xFFFFD700),
+        ),
+      );
+    }
   }
 
   void triggerNovaBlast() {
@@ -179,6 +219,8 @@ class SpaceArcadeGame extends FlameGame
     _overdriveCharge = 0.0;
     _isNewHighScore = false;
     _bossActive = false;
+    _initialCthulhuSpawned = false;
+    _goldenShieldDroppedForWave = false;
     _activeTerrain = _selectedTerrain;
     _waveTimer = 0;
     _enemySpawnTimer = 0.6;
@@ -302,6 +344,37 @@ class SpaceArcadeGame extends FlameGame
 
     if (!_bossActive) {
       _waveTimer += dt;
+
+      // Spawn weak initial Cthulhu boss early on Wave 1
+      if (_wave == 1 && !_initialCthulhuSpawned && _waveTimer >= 2.5) {
+        _initialCthulhuSpawned = true;
+        _bossActive = true;
+        _showWaveBanner('CTHULHU AWAKENS!');
+        add(
+          EnemyShip(
+            position: Vector2(size.x / 2, -70),
+            type: EnemyType.cthulhu,
+            wave: 1,
+          ),
+        );
+        _emitHud();
+        return;
+      }
+
+      // Drop a Golden Shield opportunity on Waves 9, 19, 29, ...
+      if (_wave % 10 == 9 &&
+          !_goldenShieldDroppedForWave &&
+          _waveTimer >= 4.0) {
+        _goldenShieldDroppedForWave = true;
+        _showWaveBanner('GOLDEN SHIELD INCOMING!');
+        add(
+          PowerUpPickup(
+            position: Vector2(size.x / 2, -24),
+            type: PowerUpType.goldenShield,
+          ),
+        );
+      }
+
       if (_waveTimer >= _waveDuration) {
         _waveTimer = 0;
         _advanceWave();
@@ -327,11 +400,23 @@ class SpaceArcadeGame extends FlameGame
 
   void _advanceWave() {
     _wave++;
+    _goldenShieldDroppedForWave = false;
     if (_wave > _bestWave) {
       _bestWave = _wave;
     }
 
-    if (_wave % 3 == 0) {
+    if (_wave % 10 == 0) {
+      _bossActive = true;
+      final tier = EnemyShip.cthulhuTierForWave(_wave);
+      _showWaveBanner('CTHULHU TIER $tier\nWAVE $_wave');
+      add(
+        EnemyShip(
+          position: Vector2(size.x / 2, -70),
+          type: EnemyType.cthulhu,
+          wave: _wave,
+        ),
+      );
+    } else if (_wave % 3 == 0) {
       _bossActive = true;
       _showWaveBanner('BOSS WAVE $_wave');
       add(
@@ -400,8 +485,13 @@ class SpaceArcadeGame extends FlameGame
 
   void _maybeDropPowerUp(Vector2 pos, {double chance = 0.16}) {
     if (_rng.nextDouble() > chance) return;
-    final types = PowerUpType.values;
-    final type = types[_rng.nextInt(types.length)];
+    const regularDrops = [
+      PowerUpType.rapidFire,
+      PowerUpType.tripleShot,
+      PowerUpType.shield,
+      PowerUpType.repair,
+    ];
+    final type = regularDrops[_rng.nextInt(regularDrops.length)];
     add(PowerUpPickup(position: pos, type: type));
   }
 
@@ -413,7 +503,8 @@ class SpaceArcadeGame extends FlameGame
     final points = (enemy.scoreValue * comboMultiplier).round();
     _addScore(points);
 
-    final isBoss = enemy.type == EnemyType.boss;
+    final isBoss =
+        enemy.type == EnemyType.boss || enemy.type == EnemyType.cthulhu;
     spawnExplosion(
       enemy.position.clone(),
       color: enemy.accentColor,
@@ -555,6 +646,8 @@ class SpaceArcadeGame extends FlameGame
     if (!_player.isMounted) return;
     hudNotifier.value = hudNotifier.value.copyWith(
       hasShield: _player.hasShield,
+      goldenShieldHp: _player.goldenShieldHp,
+      goldenShieldMaxHp: _player.goldenShieldMaxHp,
       rapidFireRemaining: _player.rapidFireRemaining,
       tripleShotRemaining: _player.tripleShotRemaining,
     );
@@ -596,6 +689,8 @@ class SpaceArcadeGame extends FlameGame
       selectedSkin: _selectedSkin,
       selectedTerrain: _activeTerrain,
       hasShield: _player.isMounted && _player.hasShield,
+      goldenShieldHp: _player.isMounted ? _player.goldenShieldHp : 0,
+      goldenShieldMaxHp: _player.isMounted ? _player.goldenShieldMaxHp : 0,
       rapidFireRemaining: _player.isMounted ? _player.rapidFireRemaining : 0,
       tripleShotRemaining: _player.isMounted ? _player.tripleShotRemaining : 0,
       clearBoss: clearBoss,

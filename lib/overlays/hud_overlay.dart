@@ -152,7 +152,8 @@ class HudOverlay extends StatelessWidget {
                       ],
                     ),
                     // Active power-ups
-                    if (hud.hasShield ||
+                    if (hud.hasGoldenShield ||
+                        hud.hasShield ||
                         hud.rapidFireRemaining > 0 ||
                         hud.tripleShotRemaining > 0) ...[
                       const SizedBox(height: 8),
@@ -161,6 +162,12 @@ class HudOverlay extends StatelessWidget {
                         runSpacing: 4,
                         alignment: WrapAlignment.center,
                         children: [
+                          if (hud.hasGoldenShield)
+                            _ArcadePowerChip(
+                              type: PowerUpType.goldenShield,
+                              label:
+                                  'GOLD SHIELD ${(hud.goldenShieldFraction * 100).round()}%',
+                            ),
                           if (hud.hasShield)
                             const _ArcadePowerChip(
                               type: PowerUpType.shield,
